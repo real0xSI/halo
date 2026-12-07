@@ -2,7 +2,7 @@
 # State: trajectories DONE (verified in public fork); contamination A decided;
 # generated_with verified from paper; numbers verified vs score JSONs.
 # DONE 2026-12-07: checkpoint URL filled (Hub upload verified live).
-# Writeup published 2026-12-07 (spaces/real0xSI/halo-writeup). Still open: X post (Principal). final_review stays FALSE.
+# Writeup published 2026-12-07 (spaces/real0xSI/halo-writeup). final_review set TRUE 2026-12-07 (final submission). Still open: X post (Principal).
 # base_commit merged to upstream tip 70cd62be 2026-12-06 (merge 5e4b2727).
 
 schema: 1
@@ -66,7 +66,7 @@ partner:
   url: ""
   video: ""
 
-final_review: false
+final_review: true
 # Trajectories archive committed to the public fork (verified live 2026-12-06):
 # trajectories.tar.gz, 183,237 bytes, sha256 ec4629a79a848fa7805db23307a4717cc57fe8d3e6523b646e490d390f46c297.
 # Curated work logs (not native session transcripts); secret-scanned, 0 found.
