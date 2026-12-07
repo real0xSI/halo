@@ -1,0 +1,70 @@
+# SFT gpt-oss-20b untuk code, 1 node 8 GPU (EP8 node-local + DP)
+# Diadaptasi dari examples/sft/gptoss/gptoss-20b-multinode-ep.yaml (2 node x 8 GPU,
+# EP16). Adaptasi 1-node ini TERVALIDASI smoke test 2026-12-03 (run 4: 20/20 steps,
+# loss 2.283 -> 0.1521, checkpoint save lolos di /tmp).
+# NOTE: gathered save (default, save_sharded_ep tidak di-set) — checkpoint yang
+# ditulis SUDAH lengkap + loadable sebagai HF checkpoint biasa; merge-ep-shards
+# TIDAK dibutuhkan (malah merusak layout expert weights, terbukti run 4).
+# output_dir HARUS disk lokal container (/tmp) — rename shard ~4.8GB di mount
+# bucket FUSE tidak durable (run 3: PermissionError); copy-out ke bucket abis run.
+# Launch (di dalam container Halo):
+#   halo launch sft project/configs/sft-gptoss-20b-code.yaml -n 8
+
+# --- Model ---
+model_name_or_path: openai/gpt-oss-20b
+model_init_kwargs:
+  output_router_logits: true          # moe_balancing auto resolves to aux_loss
+  router_aux_loss_coef: 0.001         # config hub 0.9 akan mendominasi loss
+reset_sinks: true                     # SFT: sinks dinetralkan (lihat agent-docs/models/gpt-oss.md)
+
+# --- Dataset ---
+# JANGAN pakai nvidia/OpenCodeInstruct mentah: tidak ada field `messages`,
+# dan Halo SFT baca row[conversation_field]. Dataset yang dipakai adalah
+# hasil prepare_opencodeinstruct.py (filter + dedup + decontam vs
+# HumanEval/MBPP + map input/output -> messages).
+# Repo live: real0xSI/opencodeinstruct-sft (300.000 baris train, 2026-12-03).
+# Subsample yang direncanakan: ~200-500k sampel Python.
+dataset:
+- real0xSI/opencodeinstruct-sft@train
+test_size: 0.01
+conversation_field: messages
+chat_template: jinja-templates/gpt-oss/gpt-oss-multiturn.jinja
+force_chat_template: true
+assistant_message_template: <|start|>assistant<|channel|>final<|message|>
+dataset_num_proc: 32
+
+# --- Parallelism (1 node, 8 GPU) ---
+# Layout B dari contoh: node-local EP + DP antar node (di sini 1 node saja).
+# Grouped GEMM menang sampai ep8 (contoh menonaktifkannya hanya karena EP16).
+expert_parallel_size: 8
+ep_scope: node
+use_grouped_gemm: true
+max_concurrent_loading: 2
+
+# --- Attention & kernels ---
+# attn_implementation unset — auto FA4 di Blackwell, FA3/FA2 di Hopper.
+# Packing butuh flash backend untuk gpt-oss (mask dibangun tanpa position_ids).
+packing: true
+max_length: 8192
+
+# --- Training schedule ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8       # efektif 8 GPU x 1 x 8 = 64 baris/step
+gradient_checkpointing: false        # aktivasi muat di EP8 sampai 32k/rank
+num_train_epochs: 1.0
+
+# --- Optimizer & LR schedule ---
+learning_rate: 5.0e-06
+lr_scheduler_type: cosine
+warmup_steps: 32
+
+# --- Checkpointing & evaluation ---
+output_dir: /tmp/full-sft
+save_steps: 1000
+eval_strategy: steps
+eval_steps: 300
+save_total_limit: 1
+save_only_model: true
+logging_steps: 5
+report_to: none                      # tanpa akun W&B; log lokal saja
