@@ -1,75 +1,101 @@
-# SFT gpt-oss-20b for code — the eval was wrong, not the model
+# Skip the mask, fuse the filter: NVIDIA Nemotron-3.5-Lightning data processing 3.11x faster on CPU
 
 ## Track
 
-- Track: ft-gpt-oss
-- Model: real0xSI/gpt-oss-20b-code-sft
-- Category (optimization tracks): —
-- Reference row (optimization tracks): —
+- Track: opt-nemotron
+- Model: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+- Category (optimization tracks): data-processing
+- Reference row (optimization tracks): nemotron-3.5-lightning-data-processing-cpu16
 - Best-use tracks: none
 - Team lead: @real0xSI
-- Branch of the public fork that holds the final code: work
-- Base commit: 70cd62be9e925056afac9b8fa005bb72573079f8 (upstream tip, merged 2026-12-06, merge commit 5e4b2727)
+- Branch of the public fork that holds the final code: opt-nemotron
+- Base commit: 70cd62be9e925056afac9b8fa005bb72573079f8 (upstream competition tip; ancestor of branch `work` be88c2f9 and of this branch)
 
 ## What changed and why
 
-Full SFT of `openai/gpt-oss-20b` on 300k code instructions
-(`real0xSI/opencodeinstruct-sft`, built from `nvidia/OpenCodeInstruct`) with
-Halo 1.3.0, one epoch, 1 node x 8 H200 (EP8), lr 5e-6, max length 8192,
-packing on, Harmony chat template. 257 steps, loss 2.246 → 0.133. The change
-is the recipe and the format-correct evaluation: the first (raw-format) eval
-said the trained model was worse than baseline, which was a format artifact,
-not a model failure. Recipe: `project/configs/sft-gptoss-20b-code.yaml`;
-training command: `halo launch sft project/configs/sft-gptoss-20b-code.yaml -n 8`.
+Two changes to Halo's text data-preparation path, both in the code the
+`nemotron-3.5-lightning-data-processing-cpu16` reference row measures (whole 100k-row
+FineWeb-Edu sample, text mode, packing BFD, 16 pinned CPUs). This is the
+same L2+L3 recipe proven on gpt-oss in Gate 3 (2.235x) and on Mistral
+Small 4 in Gate 5 (2.799x), transferred unchanged — the code is
+tokenizer-agnostic (per-row tokenizer calls plus an EOS append; nothing
+model-specific):
+
+- **L2 — skip `attention_mask` in the packed text map** (`halo/data/pipeline/text_rows.py`, `halo/data/preprocessed/tokenization.py`): packed text rows no longer build an `attention_mask` column. The packer drops it and the packed collator rebuilds it, so it was pure work. Non-packed text still builds a mask; rejection rows stay mask-free so the schema is uniform.
+- **L3 — fuse the filter into the map** (same files): the rejected-row filter (`is_valid_example`: non-string / empty / empty ids) now runs inline in the batched tokenize map and drops invalid rows there, so the separate filter pass over the tokenized table disappears. Guard for all-dropped batches and `report_rejected_rows` are kept with the same meaning as before.
+
+The tokenize step itself is unchanged (per-row tokenizer, no batch
+tokenizer), so the output is the same data, not a different computation.
+Only the tokenizer files are read for this row — the 30B model weights
+are never downloaded.
 
 ## Result
 
-pass@1, seed 1, n=5, temperature 0.2, H200, format-correct Harmony
-instruction tokens, empty prefix, batch_size 5, max_length_generation 512,
-bf16; generation-only on GPU, scoring offline with `--n_samples 5`.
+Reference row `nemotron-3.5-lightning-data-processing-cpu16`, H200 (HF Jobs, GPU idle —
+the row is CPU-only), 3 interleaved repeats per side plus one discarded
+warm-up launch per side. Medians; the kit's own `compare.py report`:
 
-| Benchmark | Baseline | Trained | Delta |
+| Side | Repeats (rows/s) | Median | Median seconds/launch |
 |---|---|---|---|
-| HumanEval (164) | 14.02% | **73.78%** | **+59.76 pts** |
-| MBPP (500) | 3.20% | **62.36%** | **+59.16 pts** |
+| Base (`work` be88c2f9) | 1,571.44 / 1,604.26 / 3,801.85 | **1,604.3** | 84.7 |
+| Head (`opt-nemotron` 7f5304e5) | 5,013.54 / 4,995.25 / 3,149.80 | **4,995.3** | 42.6 |
 
-One seed measured (seed 1); the judges rerun 3 seeds.
+**Gain 3.114 (+211.4%)**, outside noise by the kit's rule. All checks pass
+on every repeat: `inputs`, `batch_digests`, `cold_launches`,
+`whole_launch`. Warm-ups: base 3,144.56 rows/s, head 5,014.54 rows/s
+(discarded, not counted).
+
+Output identical on all 8 launches: **22,345 packed rows /
+91,192,683 tokens**, columns `[input_ids, seq_lengths]`, batch digest
+`1886f67c…` (full: `1886f67c7816a4b2c59c0b9a4d8ec9d408d0d742ffee60a6d7a32db85728d055`)
+— the same digest as the unoptimized baseline. The head saves a median
+42.3 s in the clock and 42.1 s from launch to exit per launch.
+
+Bake-stage medians (seconds): load 3.1 → 2.7, map 17.1 → 15.9, filter
+4.8 → gone, packing 35.5 → 0.9, write 1.8 → 0.5. (Stage medians are
+descriptive; the judged number is the rate above.)
 
 ## How to reproduce
 
 ```bash
-bash competition/eval/run_eval.sh <model> <seed> ./eval
+python3 scripts/benchmarks/reference/compare.py measure nemotron-3.5-lightning-data-processing-cpu16 --root bench --out bench/measure
 ```
 
-One command per model (base and checkpoint, seeds 1, 2, 3). Runs
-`run_humaneval.sh` (built-in harness task `instruct-humaneval-nocontext`)
-then `run_mbpp.sh` (fork task `instruct-mbpp-nocontext`,
-`competition/eval/instruct_mbpp_nocontext.py`, canonical MBPP scoring).
-Generation flags are identical for both models and both benchmarks. Needs 1
-GPU (H200 in our runs); about 80 minutes for both benchmarks on one model
-from an empty cache (trained ≈ 52 min, baseline ≈ 78 min).
+One command, from a clean checkout of this branch. It fetches the public
+FineWeb-Edu sample and the public Nemotron-3.5-Lightning tokenizer from
+the Hub (revision `a9904d24`), then measures the whole sample. About 3 minutes on
+H200. Run it on the base commit and on this branch to reproduce the
+comparison; the base side is branch `work` be88c2f9, whose bake code
+(`halo/data`, `scripts/benchmarks`, `scripts/before_training`) is
+byte-identical to upstream `70cd62be`.
 
 ## What it builds on
 
-- `openai/gpt-oss-20b` (base model)
 - `whitecircle/halo` 1.3.0 (framework)
-- `nvidia/OpenCodeInstruct` (source of the training data)
-- `bigcode-project/bigcode-evaluation-harness` (evaluation)
-- Checkpoint: https://huggingface.co/real0xSI/gpt-oss-20b-code-sft (public, verified 2026-12-07; chat template restored from the base model)
-- Writeup: https://huggingface.co/spaces/real0xSI/halo-writeup (public, no sign-in)
-- Dataset: https://huggingface.co/datasets/real0xSI/opencodeinstruct-sft (commit `a60d1c1e73741c17e304352a7a8e09768f389568`)
-- Trajectories: `trajectories.tar.gz` in the public fork (curated work logs, secret-scanned, 0 secrets found)
+- `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` (tokenizer only for this row, revision `a9904d24`)
+- `HuggingFaceFW/fineweb-edu`, config `sample-10BT`, file `sample/10BT/000_00000.parquet`, first 100,000 rows
+- Writeup: https://huggingface.co/spaces/real0xSI/halo-opt-nemotron-writeup
 
 ## Limits
 
-Public benchmarks only (HumanEval + MBPP); public pre-existing dataset
-(filtered/deduped/decontaminated, not generated by us); one seed measured;
-the fork-native MBPP runner is verified by file/AST/stub checks from a clean
-checkout, its full end-to-end run from the fork is still pending; general
-capability beyond code was not measured. Contamination disclosed honestly:
-verbatim overlap 0/664, same-task overlap 11/664; dropping those 11 moves
-trained scores to HumanEval 73.62–74.23% and MBPP 61.59–63.63% — the
-conclusion does not change.
+CPU data-processing row only (whole 100k-row sample, max_length 4096,
+packing BFD, 16 pinned CPUs); the tokenization row, SFT step-time, and
+other models/GPU types were not measured. Single H200 machine type.
+
+Base-side variance is large and reported honestly: base repeats span
+1,571–3,802 rows/s; base-3 was the fast outlier (packing 4.22 s vs
+35.51–36.13 s in base-1/base-2), while the head's packing stayed
+0.91–0.94 s in head-1/head-2. Head-3 was the slow head outlier
+(packing 10.89 s, 3,149.80 rows/s). The 3.11x is a median over 3
+repeats per side, not a single-launch number. The packing-stage variance
+on both sides is not fully explained: the smaller Arrow table without
+the mask column is the likely mechanism for the head's stable packing,
+not a proven one.
+
+Note the kit's own baseline for this row (4,830 rows/s, one run) sits above the
+measured base median — the kit number is a single earlier run, not an
+interleaved comparison; the 3.114 gain is base-vs-head measured in the
+same run.
 
 ## Acknowledgment
 

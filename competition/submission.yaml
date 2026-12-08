@@ -1,79 +1,72 @@
-# FILLED submission.yaml — pushed to halo-private branch `work` 2026-12-06.
-# State: trajectories DONE (verified in public fork); contamination A decided;
-# generated_with verified from paper; numbers verified vs score JSONs.
-# DONE 2026-12-07: checkpoint URL filled (Hub upload verified live).
-# Writeup published 2026-12-07 (spaces/real0xSI/halo-writeup). final_review set TRUE 2026-12-07 (final submission). X post filled 2026-12-08 (x.com/superiswonz/status/2129936061463970113).
-# base_commit merged to upstream tip 70cd62be 2026-12-06 (merge 5e4b2727).
+# Halo Competition submission: competition/submission.yaml — OPTIMIZATION track.
+# Category 1 (opt-nemotron). Branch opt-nemotron of the public fork real0xSI/halo.
+# Full measurement: Gate 6, 2026-12-08 — 2 warm-up + 6 measured launches,
+# 3 interleaved repeats per side, HF Jobs h200 single. compare.py report:
+# gain 3.114 (+211.4%), all checks pass (inputs, batch_digests,
+# cold_launches, whole_launch). final_review stays FALSE until Principal
+# confirms it explicitly (same rule as Category 2 and opt-gpt-oss / opt-mistral).
 
 schema: 1
 
-track: "ft-gpt-oss"
+track: "opt-nemotron"
 
 partner_tracks: []
 
-title: "SFT gpt-oss-20b for code — the eval was wrong, not the model"
+title: "Skip the mask, fuse the filter: NVIDIA Nemotron-3.5-Lightning data processing 3.11x faster on CPU"
 
-description: "Full SFT of openai/gpt-oss-20b on 300k code instructions with Halo 1.3.0. First evaluation (raw completion prompts) said the trained model was worse than baseline on both benchmarks; re-evaluated in the training (Harmony chat) format it beats baseline by +59 points on HumanEval (14.02% to 73.78%) and MBPP (3.20% to 62.36%), pass@1, seed 1, n=5."
+description: "Two changes to Halo's text data-preparation path for the nemotron-3.5-lightning data-processing row — the same L2+L3 recipe proven on gpt-oss (Gate 3, 2.235x) and Mistral Small 4 (Gate 5, 2.799x), transferred unchanged because the code is tokenizer-agnostic: (L2) packed text rows no longer build an attention_mask column that the packer drops and the packed collator rebuilds; (L3) the rejected-row filter is fused into the tokenize map as a batched drop, so the separate filter pass disappears. Same 100k-row FineWeb-Edu sample in, same 22,345 packed rows / 91,192,683 tokens out, bit-identical batch digests on every launch. Median 1,604.3 to 4,995.3 rows/s (+211.4%) over 3 interleaved repeats per side on one H200."
 
-# Merged upstream competition tip 2026-12-06 (merge commit 5e4b2727)
-# after Principal's fresh "lanjut"; pre-merge scan found nothing dangerous
-# (3 commits: README notes + 7 bug fixes; submission.yaml identical;
-# zero file overlap with the fork's new files).
+# Upstream competition tip the work starts from (ancestor of branch work
+# be88c2f9 and of this branch; verified live 2026-12-08 via git merge-base).
 base_commit: "70cd62be9e925056afac9b8fa005bb72573079f8"
 
 run:
-  command: "bash competition/eval/run_eval.sh <model> <seed>"
-  config: ""
+  command: "python3 scripts/benchmarks/reference/compare.py measure nemotron-3.5-lightning-data-processing-cpu16 --root bench --out bench/measure"
+  config: "scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml"
   gpus: 1
   hardware: "H200"
-  minutes: 80
+  minutes: 3
 
 result:
-  metric: "pass@1"
-  unit: "%"
-  baseline: 14.02
-  value: 73.78
-  repeats: 1
-  seed: 1
-  conditions: "format-correct Harmony instruction tokens, empty prefix; temperature 0.2, top_p 0.95, top_k 0, n_samples 5, batch_size 5, max_length_generation 512, bf16; generation-only on GPU, scoring offline from saved generations with --n_samples 5"
+  metric: "rows per second over the whole pinned text sample, on 16 pinned CPUs"
+  unit: "rows/s"
+  baseline: 1604.3
+  value: 4995.3
+  repeats: 3
+  seed: null
+  conditions: "reference row nemotron-3.5-lightning-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved repeats per side, base be88c2f920fce5caa4169e55ef0aa5e1a1cefcde, gain 3.1137 (+211.37%): the geometric mean of the speedups of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the head's warm-up launch: whole sample 84.7/42.6, 42.4. Seconds the head's median saves in the clock and from launch to exit: whole sample 42.3/42.1. The head's warm-up launch in the clock over its measured median: whole sample 1.00. CPU seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.31/0.69 by process tree, 0.31/0.69 by cgroup."
   points:
-    - {label: "HumanEval (164)", baseline: 14.02, value: 73.78}
-    - {label: "MBPP (500)", baseline: 3.20, value: 62.36}
+    - {label: "whole sample", baseline: 1604.3, value: 4995.3}
 
 optimization:
-  category: ""
-  dataset: ""
-  subset: ""
+  category: "data-processing"
+  dataset: "HuggingFaceFW/fineweb-edu"
+  subset: "sample-10BT"
   dataset_reason: ""
   post: ""
 
 finetune:
-  # DONE 2026-12-07: public Hub repo, upload verified live (9/9 shards sha256 match + 7 small files byte-identical).
-  checkpoint: "https://huggingface.co/real0xSI/gpt-oss-20b-code-sft"
-  recipe: "project/configs/sft-gptoss-20b-code.yaml"
-  command: "halo launch sft project/configs/sft-gptoss-20b-code.yaml -n 8"
-  dataset: "real0xSI/opencodeinstruct-sft"
-  dataset_code: "project/scripts/prepare_opencodeinstruct.py"
-  generated_with:
-    - "Qwen: Qwen2.5-Coder-32B-Instruct"
-    - "Qwen: Qwen2.5-32B-Instruct"
-  eval_command: "bash competition/eval/run_eval.sh <model> <seed>"
-  eval_data: "HumanEval (164) + MBPP (500) via bigcode-evaluation-harness (openai/openai_humaneval, google-research-datasets/mbpp); tasks instruct-humaneval-nocontext (built-in) + instruct-mbpp-nocontext (competition/eval/instruct_mbpp_nocontext.py in this fork)"
-  post: "https://x.com/superiswonz/status/2129936061463970113"
+  checkpoint: ""
+  recipe: ""
+  command: ""
+  dataset: ""
+  dataset_code: ""
+  generated_with: []
+  eval_command: ""
+  eval_data: ""
+  post: ""
 
 partner:
   used: ""
   url: ""
   video: ""
 
-final_review: true
-# Trajectories archive committed to the public fork (verified live 2026-12-06):
-# trajectories.tar.gz, 183,237 bytes, sha256 ec4629a79a848fa7805db23307a4717cc57fe8d3e6523b646e490d390f46c297.
-# Curated work logs (not native session transcripts); secret-scanned, 0 found.
-trajectories: ["trajectories.tar.gz"]
-builds_on: ["openai/gpt-oss-20b", "whitecircle/halo 1.3.0", "nvidia/OpenCodeInstruct", "bigcode-project/bigcode-evaluation-harness"]
-writeup: "https://huggingface.co/spaces/real0xSI/halo-writeup"
+final_review: false
+trajectories: []
+builds_on: ["whitecircle/halo 1.3.0", "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16", "HuggingFaceFW/fineweb-edu"]
+writeup: "https://huggingface.co/spaces/real0xSI/halo-opt-nemotron-writeup"
 artifacts: []
-notes: "Contamination (disclosed, Option A decided 2026-12-06): verbatim overlap 0/664 eval problems; same-task overlap 11/664 (HumanEval 1/164, MBPP 10/500). Dropping those 11 moves trained scores to HumanEval 73.62-74.23% and MBPP 61.59-63.63%; conclusion unchanged. Method + row IDs documented in working notes (CONTAMINATION-2026-12-05.md). generated_with: solutions, unit tests and LLM-as-judge by Qwen2.5-Coder-32B-Instruct; seed instructions and skills metadata by Qwen2.5-32B-Instruct (OpenCodeInstruct paper arXiv:2504.04030). QwQ-32B-Preview was used for solution variants in the paper's ablation; the Genetic-Instruct instructor model is not named in the paper."
-limitations: "Evaluation is public benchmarks only (HumanEval + MBPP); dataset is public and pre-existing (filtered/deduped/decontaminated, not generated by us); one seed measured (seed 1); fork-native MBPP runner verified by file/AST/stub checks from a clean checkout, full end-to-end run from the fork still pending; general capability beyond code not measured."
-extra: {model: "openai/gpt-oss-20b"}
+agents: []
+notes: "Base-side variance is large and reported honestly: base repeats 1,571.44 / 1,604.26 / 3,801.85 rows/s (median 1,604.26); base-3 was the fast outlier (packing 4.22 s vs 35.51-36.13 s in base-1/base-2), while the head's packing stayed 0.91-0.94 s in head-1/head-2 (warm-up 0.97 s) — head-3 was the slow head outlier (packing 10.89 s, 3,149.80 rows/s). Medians, not single launches, are the reported numbers; the kit's noise rule still calls the gain outside noise. All 8 launches (2 warm-up + 6 measured) produced the identical batch digest 1886f67c7816a4b2c59c0b9a4d8ec9d408d0d742ffee60a6d7a32db85728d055. Base side measured is branch work be88c2f9, whose halo/data, scripts/benchmarks and scripts/before_training trees are byte-identical to upstream base_commit 70cd62be (only competition/, project/ and trajectories.tar.gz differ) — so the base side measures exactly the upstream bake code. Head side is this branch, 7f5304e5 (L2 5e7d9579 + L3 7f5304e5, blob-identical to the Gate 3 L2/L3 commits 3816fd9c/0a4c925f); the work-to-head diff is exactly 3 files: halo/data/pipeline/text_rows.py, halo/data/preprocessed/tokenization.py, tests/cpu/data/test_text_batch_processor.py. Local validation before launch: Nemotron-3.5-Lightning tokenizer (rev a9904d24, eos 11 <|im_end|>, is_fast) — old map+filter vs new fused map bit-identical on 2,000 real FineWeb-Edu rows, pack and mask-on configs, plus edge cases."
+limitations: "CPU data-processing row only (whole 100k-row FineWeb-Edu sample, max_length 4096, packing BFD, 16 pinned CPUs); the tokenization row, SFT step-time, and other models/GPU types were not measured. Single H200 machine type (HF Jobs, GPU idle — the row is CPU-only). The packing-stage variance on both sides is not fully explained: the smaller Arrow table without the mask column is the likely mechanism for the head's stable packing, not a proven one. The 3.11x is a median over 3 repeats per side; single launches vary (base 1,571-3,802 rows/s, head 3,150-5,014 rows/s). Note the kit's own baseline for this row (4,830 rows/s, one run) sits above the measured base median — the kit number is a single earlier run, not an interleaved comparison; the 3.114 gain is base-vs-head measured in the same run."
+extra: {model: "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16", reference_row: "nemotron-3.5-lightning-data-processing-cpu16"}
