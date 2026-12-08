@@ -10,7 +10,7 @@ schema: 1
 
 track: "opt-mistral"
 
-partner_tracks: []
+partner_tracks: [nebius]
 
 title: "Skip the mask, fuse the filter: Mistral Small 4 data processing 2.80x faster on CPU"
 
@@ -57,7 +57,7 @@ finetune:
   post: ""
 
 partner:
-  used: ""
+  used: "Nebius Token Factory - independent LLM-as-judge verification: openai/gpt-oss-120b judged 10 code candidates (5 HumanEval-style problems x correct/buggy pair) blind against hidden tests, 2026-12-08, 11 chat completions / 5,569 tokens via api.tokenfactory.nebius.com/v1; judge right 10/10 (correct 5x 10/10 PASS, buggy 5x FAIL). Full prompts, scores and raw API responses in the best-use evidence file. Custom-weight deploy (Custom Weights Hub + Dedicated Endpoints) deliberately parked: paid GPU capacity, free-only rule."
   url: ""
   video: ""
 
@@ -67,6 +67,6 @@ builds_on: ["whitecircle/halo 1.3.0", "mistralai/Mistral-Small-4-119B-2603", "Hu
 writeup: "https://huggingface.co/spaces/real0xSI/halo-opt-mistral-writeup"
 artifacts: []
 agents: []
-notes: "Base-side variance is large and reported honestly: base repeats 1,703.72 / 3,759.12 / 1,719.39 rows/s (median 1,719.39); base-2 was the fast outlier (packing 0.98 s vs 30.36-31.96 s in base-1/base-3), while the head's packing stayed 0.97-2.12 s in all three measured launches (warm-up 0.92 s). Medians, not single launches, are the reported numbers; the kit's noise rule still calls the gain outside noise. All 8 launches (2 warm-up + 6 measured) produced the identical batch digest d3ff5e013d17733f17fa7857e9d5b786303d4af0665f0ace9ef23801cd9d92ae. Base side measured is branch work be88c2f9, whose halo/data, scripts/benchmarks and scripts/before_training trees are byte-identical to upstream base_commit 70cd62be (only competition/, project/ and trajectories.tar.gz differ) — so the base side measures exactly the upstream bake code. Head side is this branch, 1b2e9a13 (L2 ba9688a5 + L3 1b2e9a13, blob-identical to the Gate 3 L2/L3 commits 3816fd9c/0a4c925f); the work-to-head diff is exactly 3 files: halo/data/pipeline/text_rows.py, halo/data/preprocessed/tokenization.py, tests/cpu/data/test_text_batch_processor.py. Local validation before launch: Mistral Small 4 tokenizer (rev a11f36be, eos 2, is_fast) — old map+filter vs new fused map bit-identical on 2,000 real FineWeb-Edu rows, pack and mask-on configs, plus edge cases."
+notes: "Best use of Nebius is claimed for this submission (partner_tracks: [nebius], section 6): gpt-oss-120b on Nebius Token Factory judged 10 code candidates blind, right 10/10 - see the writeup section 6 and the best-use evidence file. Base-side variance is large and reported honestly: base repeats 1,703.72 / 3,759.12 / 1,719.39 rows/s (median 1,719.39); base-2 was the fast outlier (packing 0.98 s vs 30.36-31.96 s in base-1/base-3), while the head's packing stayed 0.97-2.12 s in all three measured launches (warm-up 0.92 s). Medians, not single launches, are the reported numbers; the kit's noise rule still calls the gain outside noise. All 8 launches (2 warm-up + 6 measured) produced the identical batch digest d3ff5e013d17733f17fa7857e9d5b786303d4af0665f0ace9ef23801cd9d92ae. Base side measured is branch work be88c2f9, whose halo/data, scripts/benchmarks and scripts/before_training trees are byte-identical to upstream base_commit 70cd62be (only competition/, project/ and trajectories.tar.gz differ) — so the base side measures exactly the upstream bake code. Head side is this branch, 1b2e9a13 (L2 ba9688a5 + L3 1b2e9a13, blob-identical to the Gate 3 L2/L3 commits 3816fd9c/0a4c925f); the work-to-head diff is exactly 3 files: halo/data/pipeline/text_rows.py, halo/data/preprocessed/tokenization.py, tests/cpu/data/test_text_batch_processor.py. Local validation before launch: Mistral Small 4 tokenizer (rev a11f36be, eos 2, is_fast) — old map+filter vs new fused map bit-identical on 2,000 real FineWeb-Edu rows, pack and mask-on configs, plus edge cases."
 limitations: "CPU data-processing row only (whole 100k-row FineWeb-Edu sample, max_length 4096, packing BFD, 16 pinned CPUs); the tokenization row, SFT step-time, and other models/GPU types were not measured. Single H200 machine type (HF Jobs, GPU idle — the row is CPU-only). The packing-stage variance on the base side is not fully explained: the smaller Arrow table without the mask column is the likely mechanism for the head's stable packing, not a proven one. The 2.80x is a median over 3 repeats per side; single launches vary (base 1,704-3,759 rows/s, head 4,352-4,826 rows/s). Note the kit's own baseline for this row (4,996 rows/s) sits above the measured base median — the kit number is a single earlier run, not an interleaved comparison; the 2.799 gain is base-vs-head measured in the same run."
 extra: {model: "mistralai/Mistral-Small-4-119B-2603", reference_row: "mistral-small-4-data-processing-cpu16"}
