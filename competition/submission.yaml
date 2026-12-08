@@ -5,12 +5,16 @@
 # gain 4.278 (+327.8%), all checks pass (inputs, batch_digests,
 # cold_launches, whole_launch). final_review stays FALSE until Principal
 # confirms it explicitly (same rule as Category 2).
+# Best use of Firecrawl claimed 2026-12-08 (partner_tracks: [firecrawl],
+# section 6): 4 searches + 5 scrapes, 13 Firecrawl credits — official
+# rules + same-track rival (ashish-soni08, 1.38x) research; evidence in
+# goals/halo-category-1-and-3-optimization/files/best-use-2026-12-08/firecrawl-evidence.md.
 
 schema: 1
 
 track: "opt-gpt-oss"
 
-partner_tracks: []
+partner_tracks: [firecrawl]
 
 title: "Native byte-level BPE in C99: gpt-oss-20b data processing 4.28x faster on CPU"
 
@@ -57,8 +61,8 @@ finetune:
   post: ""
 
 partner:
-  used: ""
-  url: ""
+  used: "Firecrawl - all research behind this submission's positioning and writeup ran through Firecrawl (API v2 search + scrape): 4 searches + 5 scrapes, 13 credits total, 2026-12-08. Scraped the official competition page (rules, judging criteria, Firecrawl best-use track definition) and an independent rules mirror, plus the only public same-track rival writeup (ashish-soni08 Halo Batched Text Bake, 1.38x on opt-gpt-oss) and a same-model ft-gpt-oss submission (CellAnnotator). The rival comparison is what fixes the honest attribution: L2+L3 overlap with the rival, the C99 native BPE engine is the differentiator. Firecrawl generated no training data and touched no measured code; the 4.278x is from the C99 engine + L2/L3, measured by the competition kit. Evidence log with queries, URLs and creditsUsed per call: firecrawl-evidence.md."
+  url: "https://huggingface.co/spaces/real0xSI/halo-opt-writeup"
   video: ""
 
 final_review: false
@@ -67,6 +71,6 @@ builds_on: ["whitecircle/halo 1.3.0", "openai/gpt-oss-20b", "HuggingFaceFW/finew
 writeup: "https://huggingface.co/spaces/real0xSI/halo-opt-writeup"
 artifacts: []
 agents: []
-notes: "Medians, not single launches, are the reported numbers; the kit's noise rule calls the gain outside noise. Base repeats 2,354.77 / 2,716.65 / 2,727.47 rows/s (median 2,716.65); head repeats 11,622.50 / 10,476.69 / 12,919.90 rows/s (median 11,622.50); warm-ups base 1,583.88, head 11,560.69 (discarded). All 8 launches (2 warm-up + 6 measured) plus 2 pilot launches produced the identical batch digest aeed7cb143e29f471ef3492b9010e191226e37217f7b7a1b68e18ee13740e306. Base side measured is branch work be88c2f9, whose halo/data, scripts/benchmarks and scripts/before_training trees are byte-identical to upstream base_commit 70cd62be (only competition/, project/ and trajectories.tar.gz differ) — so the base side measures exactly the upstream bake code. Head side is this branch; the work-to-head diff is the L2+L3 changes plus the native BPE engine (halo/data/preprocessed/native_bpe*.c/h/py, hook in halo/data/pipeline/text_rows.py + halo/data/preprocessed/tokenization.py + halo/data/preprocessed/prepare_dataset_tool.py, tests/cpu/data/test_native_bpe.py). Correctness was proven before the full measure: the C encoder matches the HF backend on all 100,000 sample documents (0 mismatch), and a local bake of the native path equals a local bake of the stock path. A real performance bug was found and fixed during this gate: the first merge-table hash indexed only on the second symbol, making lookups O(n) and the engine 80x slower than the reference (pilot 706 rows/s); the splitmix64 fix made it 43x faster (pilot 12,350 rows/s). The local parity gate could not reproduce the HF digest for stock code either (local stock bake gives a different digest than HF for the same code/data/tokenizer — an environment difference, not a code bug), so the HF pilot + full measure are the validation that counts here."
+notes: "Medians, not single launches, are the reported numbers; the kit's noise rule calls the gain outside noise. Base repeats 2,354.77 / 2,716.65 / 2,727.47 rows/s (median 2,716.65); head repeats 11,622.50 / 10,476.69 / 12,919.90 rows/s (median 11,622.50); warm-ups base 1,583.88, head 11,560.69 (discarded). All 8 launches (2 warm-up + 6 measured) plus 2 pilot launches produced the identical batch digest aeed7cb143e29f471ef3492b9010e191226e37217f7b7a1b68e18ee13740e306. Base side measured is branch work be88c2f9, whose halo/data, scripts/benchmarks and scripts/before_training trees are byte-identical to upstream base_commit 70cd62be (only competition/, project/ and trajectories.tar.gz differ) — so the base side measures exactly the upstream bake code. Head side is this branch; the work-to-head diff is the L2+L3 changes plus the native BPE engine (halo/data/preprocessed/native_bpe*.c/h/py, hook in halo/data/pipeline/text_rows.py + halo/data/preprocessed/tokenization.py + halo/data/preprocessed/prepare_dataset_tool.py, tests/cpu/data/test_native_bpe.py). Correctness was proven before the full measure: the C encoder matches the HF backend on all 100,000 sample documents (0 mismatch), and a local bake of the native path equals a local bake of the stock path. A real performance bug was found and fixed during this gate: the first merge-table hash indexed only on the second symbol, making lookups O(n) and the engine 80x slower than the reference (pilot 706 rows/s); the splitmix64 fix made it 43x faster (pilot 12,350 rows/s). The local parity gate could not reproduce the HF digest for stock code either (local stock bake gives a different digest than HF for the same code/data/tokenizer — an environment difference, not a code bug), so the HF pilot + full measure are the validation that counts here. Best use of Firecrawl is claimed for this submission (partner_tracks: [firecrawl], section 6): 13 Firecrawl credits of rules + competitor research shaped the positioning and the honest L2/L3 attribution — see the writeup's Best use of Firecrawl section."
 limitations: "CPU data-processing row only (whole 100k-row FineWeb-Edu sample, max_length 4096, packing BFD, 16 pinned CPUs); the tokenization row, SFT step-time, and other models/GPU types were not measured. Single H200 machine type (HF Jobs, GPU idle — the row is CPU-only). The 4.28x is a median over 3 repeats per side; single launches vary (base 2,355-2,727 rows/s, head 10,477-12,920 rows/s). The native engine covers the O200K and TEKKEN lexers only; other tokenizers fall back to the stock HF path with a loud warning, so the output never changes silently. No Parquet decoder (stock load) and no hardening in this reduced reimplementation."
 extra: {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-data-processing-cpu16"}
