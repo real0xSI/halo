@@ -10,7 +10,7 @@ schema: 1
 
 track: "opt-nemotron"
 
-partner_tracks: []
+partner_tracks: [baseten]
 
 title: "Skip the mask, fuse the filter: NVIDIA Nemotron-3.5-Lightning data processing 3.11x faster on CPU"
 
@@ -57,8 +57,8 @@ finetune:
   post: ""
 
 partner:
-  used: ""
-  url: ""
+  used: "Baseten - independent MBPP code judging for this submission: hosted openai/gpt-oss-120b (fp4) scored 10 MBPP-style code solutions against their test cases as a strict JSON judge (correct/incorrect, score 0-10). 6 correct, 4 incorrect, mean 8.1/10; judge matched planted ground truth 10/10, catching every planted bug. Total $0.0013 (2,653 prompt + 2,157 completion tokens), inference-scoped key, no card, no top-up. Deploy of the custom checkpoint was not attempted: the registered key is inference-scoped and deploy needs a full-access team key. Full raw log in the evidence file."
+  url: "https://huggingface.co/spaces/real0xSI/halo-opt-nemotron-writeup"
   video: ""
 
 final_review: false
@@ -67,6 +67,6 @@ builds_on: ["whitecircle/halo 1.3.0", "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-
 writeup: "https://huggingface.co/spaces/real0xSI/halo-opt-nemotron-writeup"
 artifacts: []
 agents: []
-notes: "Base-side variance is large and reported honestly: base repeats 1,571.44 / 1,604.26 / 3,801.85 rows/s (median 1,604.26); base-3 was the fast outlier (packing 4.22 s vs 35.51-36.13 s in base-1/base-2), while the head's packing stayed 0.91-0.94 s in head-1/head-2 (warm-up 0.97 s) — head-3 was the slow head outlier (packing 10.89 s, 3,149.80 rows/s). Medians, not single launches, are the reported numbers; the kit's noise rule still calls the gain outside noise. All 8 launches (2 warm-up + 6 measured) produced the identical batch digest 1886f67c7816a4b2c59c0b9a4d8ec9d408d0d742ffee60a6d7a32db85728d055. Base side measured is branch work be88c2f9, whose halo/data, scripts/benchmarks and scripts/before_training trees are byte-identical to upstream base_commit 70cd62be (only competition/, project/ and trajectories.tar.gz differ) — so the base side measures exactly the upstream bake code. Head side is this branch, 7f5304e5 (L2 5e7d9579 + L3 7f5304e5, blob-identical to the Gate 3 L2/L3 commits 3816fd9c/0a4c925f); the work-to-head diff is exactly 3 files: halo/data/pipeline/text_rows.py, halo/data/preprocessed/tokenization.py, tests/cpu/data/test_text_batch_processor.py. Local validation before launch: Nemotron-3.5-Lightning tokenizer (rev a9904d24, eos 11 <|im_end|>, is_fast) — old map+filter vs new fused map bit-identical on 2,000 real FineWeb-Edu rows, pack and mask-on configs, plus edge cases."
+notes: "Base-side variance is large and reported honestly: base repeats 1,571.44 / 1,604.26 / 3,801.85 rows/s (median 1,604.26); base-3 was the fast outlier (packing 4.22 s vs 35.51-36.13 s in base-1/base-2), while the head's packing stayed 0.91-0.94 s in head-1/head-2 (warm-up 0.97 s) — head-3 was the slow head outlier (packing 10.89 s, 3,149.80 rows/s). Medians, not single launches, are the reported numbers; the kit's noise rule still calls the gain outside noise. All 8 launches (2 warm-up + 6 measured) produced the identical batch digest 1886f67c7816a4b2c59c0b9a4d8ec9d408d0d742ffee60a6d7a32db85728d055. Base side measured is branch work be88c2f9, whose halo/data, scripts/benchmarks and scripts/before_training trees are byte-identical to upstream base_commit 70cd62be (only competition/, project/ and trajectories.tar.gz differ) — so the base side measures exactly the upstream bake code. Head side is this branch, 7f5304e5 (L2 5e7d9579 + L3 7f5304e5, blob-identical to the Gate 3 L2/L3 commits 3816fd9c/0a4c925f); the work-to-head diff is exactly 3 files: halo/data/pipeline/text_rows.py, halo/data/preprocessed/tokenization.py, tests/cpu/data/test_text_batch_processor.py. Local validation before launch: Nemotron-3.5-Lightning tokenizer (rev a9904d24, eos 11 <|im_end|>, is_fast) — old map+filter vs new fused map bit-identical on 2,000 real FineWeb-Edu rows, pack and mask-on configs, plus edge cases. Best use of Baseten is claimed for this submission (partner_tracks: [baseten], section 6): Baseten's gpt-oss-120b independently judged 10 MBPP-style solutions - see the writeup's Platforms used section and the evidence file."
 limitations: "CPU data-processing row only (whole 100k-row FineWeb-Edu sample, max_length 4096, packing BFD, 16 pinned CPUs); the tokenization row, SFT step-time, and other models/GPU types were not measured. Single H200 machine type (HF Jobs, GPU idle — the row is CPU-only). The packing-stage variance on both sides is not fully explained: the smaller Arrow table without the mask column is the likely mechanism for the head's stable packing, not a proven one. The 3.11x is a median over 3 repeats per side; single launches vary (base 1,571-3,802 rows/s, head 3,150-5,014 rows/s). Note the kit's own baseline for this row (4,830 rows/s, one run) sits above the measured base median — the kit number is a single earlier run, not an interleaved comparison; the 3.114 gain is base-vs-head measured in the same run."
 extra: {model: "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16", reference_row: "nemotron-3.5-lightning-data-processing-cpu16"}
