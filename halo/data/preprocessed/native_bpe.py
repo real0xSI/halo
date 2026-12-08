@@ -430,10 +430,18 @@ def make_batch_encode(tokenizer_json_path: str, lexer_id: int, hf_tokenizer, sam
     ``batch_encode(texts) -> list[list[int]] | None``: one C call per
     batch (num_threads=1 -- the map already runs 16 worker processes).
     None on any failure; the caller falls back to per-row HF encoding.
+
+    The engine is resolved by a function-local import on purpose: the
+    map function is hashed with dill, and a closure over a function of
+    this module would pull the module's ctypes machinery into the hash
+    (``_ctypes.PyCFuncPtrType`` is not picklable), so the cache key
+    would fall back to a random hash. Only picklable data is closed over.
     """
     spec_path = os.path.abspath(tokenizer_json_path)
 
     def batch_encode(texts):
+        from halo.data.preprocessed.native_bpe import _ensure_worker_engine  # noqa: PLC0415
+
         eng = _ensure_worker_engine(spec_path, lexer_id, hf_tokenizer, sample_texts)
         if eng is None:
             return None
