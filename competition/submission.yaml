@@ -1,8 +1,8 @@
 # Halo Competition submission: competition/submission.yaml — OPTIMIZATION track.
 # Category 1 (opt-gpt-oss). Branch opt-cpu of the public fork real0xSI/halo.
-# Full measurement: Gate 3, 2026-12-08 — 2 warm-up + 6 measured launches,
+# Full measurement: Gate 7, 2026-12-08 — 2 warm-up + 6 measured launches,
 # 3 interleaved repeats per side, HF Jobs h200 single. compare.py report:
-# gain 2.235 (+123.5%), all checks pass (inputs, batch_digests,
+# gain 4.278 (+327.8%), all checks pass (inputs, batch_digests,
 # cold_launches, whole_launch). final_review stays FALSE until Principal
 # confirms it explicitly (same rule as Category 2).
 
@@ -12,9 +12,9 @@ track: "opt-gpt-oss"
 
 partner_tracks: []
 
-title: "Skip the mask, fuse the filter: gpt-oss-20b data processing 2.24x faster on CPU"
+title: "Native byte-level BPE in C99: gpt-oss-20b data processing 4.28x faster on CPU"
 
-description: "Two changes to Halo's text data-preparation path for the gpt-oss-20b data-processing row: (L2) packed text rows no longer build an attention_mask column that the packer drops and the packed collator rebuilds; (L3) the rejected-row filter is fused into the tokenize map as a batched drop, so the separate filter pass disappears. Same 100k-row FineWeb-Edu sample in, same 21,652 packed rows / 88,351,955 tokens out, bit-identical batch digests on every launch. Median 2,336.8 to 5,223.3 rows/s (+123.5%) over 3 interleaved repeats per side on one H200."
+description: "A from-scratch C99 byte-level BPE bulk encoder replaces the per-row HF tokenizer calls in Halo's text data-preparation path for the gpt-oss-20b data-processing row, on top of the Gate 3 L2+L3 changes (skip the attention_mask column packed rows never use; fuse the rejected-row filter into the tokenize map). The engine is a hand-written Split-regex lexer (O200K) + JSON parser + merge-rank BPE loop, returns RAW ids only, and the Python caller applies the bake's truncate/EOS/filter rules exactly as the stock path does, so the output is the same data, not a different computation. Same 100k-row FineWeb-Edu sample in, same 21,652 packed rows / 88,351,955 tokens out, bit-identical batch digests on every launch. Median 2,716.7 to 11,622.5 rows/s (+327.8%) over 3 interleaved repeats per side on one H200."
 
 # Upstream competition tip the work starts from (ancestor of branch work
 # be88c2f9 and of this branch; verified live 2026-12-08 via git merge-base).
@@ -30,13 +30,13 @@ run:
 result:
   metric: "rows per second over the whole pinned text sample, on 16 pinned CPUs"
   unit: "rows/s"
-  baseline: 2336.8
-  value: 5223.3
+  baseline: 2716.7
+  value: 11622.5
   repeats: 3
   seed: null
-  conditions: "reference row gpt-oss-20b-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved repeats per side, base be88c2f920fce5caa4169e55ef0aa5e1a1cefcde, gain 2.2353 (+123.53%): the geometric mean of the speedups of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the head's warm-up launch: whole sample 65.9/38.8, 43.9. Seconds the head's median saves in the clock and from launch to exit: whole sample 23.6/27.1. The head's warm-up launch in the clock over its measured median: whole sample 1.10. CPU seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.46/0.68 by process tree, 0.46/0.68 by cgroup."
+  conditions: "reference row gpt-oss-20b-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved repeats per side, base be88c2f920fce5caa4169e55ef0aa5e1a1cefcde, gain 4.2782 (+327.82%): the geometric mean of the speedups of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the head's warm-up launch: whole sample 59.4/28.0, 26.6. Seconds the head's median saves in the clock and from launch to exit: whole sample 28.2/31.4. The head's warm-up launch in the clock over its measured median: whole sample 1.00. CPU seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.52/0.37 by process tree, 0.52/0.37 by cgroup."
   points:
-    - {label: "whole sample", baseline: 2336.8, value: 5223.3}
+    - {label: "whole sample", baseline: 2716.7, value: 11622.5}
 
 optimization:
   category: "data-processing"
@@ -63,10 +63,10 @@ partner:
 
 final_review: false
 trajectories: []
-builds_on: ["whitecircle/halo 1.3.0", "openai/gpt-oss-20b", "HuggingFaceFW/fineweb-edu"]
+builds_on: ["whitecircle/halo 1.3.0", "openai/gpt-oss-20b", "HuggingFaceFW/fineweb-edu", "github.com/Droptops/halo branch opt-mistral commit 1efd3e8d47aa (C99 hot-path method this reimplementation follows)"]
 writeup: "https://huggingface.co/spaces/real0xSI/halo-opt-writeup"
 artifacts: []
 agents: []
-notes: "Base-side variance is large and reported honestly: base repeats 1,591.47 / 3,215.23 / 2,336.78 rows/s (median 2,336.78); the slow repeat spent 33.5 s in the BFD packing stage vs 6.8-13.8 s in the other two base repeats, while the head's packing stayed 0.70-1.00 s in all three measured launches (warm-up 0.98 s). Medians, not single launches, are the reported numbers; the kit's noise rule still calls the gain outside noise. All 8 launches (2 warm-up + 6 measured) produced the identical batch digest aeed7cb143e29f471ef3492b9010e191226e37217f7b7a1b68e18ee13740e306. Base side measured is branch work be88c2f9, whose halo/data, scripts/benchmarks and scripts/before_training trees are byte-identical to upstream base_commit 70cd62be (only competition/, project/ and trajectories.tar.gz differ) — so the base side measures exactly the upstream bake code. Head side is this branch, 0a4c925f (L2 3816fd9c + L3 0a4c925f); the work-to-head diff is exactly 3 files: halo/data/pipeline/text_rows.py, halo/data/preprocessed/tokenization.py, tests/cpu/data/test_text_batch_processor.py."
-limitations: "CPU data-processing row only (whole 100k-row FineWeb-Edu sample, max_length 4096, packing BFD, 16 pinned CPUs); the tokenization row, SFT step-time, and other models/GPU types were not measured. Single H200 machine type (HF Jobs, GPU idle — the row is CPU-only). The packing-stage variance on the base side is not fully explained: the smaller Arrow table without the mask column is the likely mechanism for the head's stable packing, not a proven one. The 2.24x is a median over 3 repeats per side; single launches vary (base 1,591-3,215 rows/s, head 4,707-5,437 rows/s)."
+notes: "Medians, not single launches, are the reported numbers; the kit's noise rule calls the gain outside noise. Base repeats 2,354.77 / 2,716.65 / 2,727.47 rows/s (median 2,716.65); head repeats 11,622.50 / 10,476.69 / 12,919.90 rows/s (median 11,622.50); warm-ups base 1,583.88, head 11,560.69 (discarded). All 8 launches (2 warm-up + 6 measured) plus 2 pilot launches produced the identical batch digest aeed7cb143e29f471ef3492b9010e191226e37217f7b7a1b68e18ee13740e306. Base side measured is branch work be88c2f9, whose halo/data, scripts/benchmarks and scripts/before_training trees are byte-identical to upstream base_commit 70cd62be (only competition/, project/ and trajectories.tar.gz differ) — so the base side measures exactly the upstream bake code. Head side is this branch; the work-to-head diff is the L2+L3 changes plus the native BPE engine (halo/data/preprocessed/native_bpe*.c/h/py, hook in halo/data/pipeline/text_rows.py + halo/data/preprocessed/tokenization.py + halo/data/preprocessed/prepare_dataset_tool.py, tests/cpu/data/test_native_bpe.py). Correctness was proven before the full measure: the C encoder matches the HF backend on all 100,000 sample documents (0 mismatch), and a local bake of the native path equals a local bake of the stock path. A real performance bug was found and fixed during this gate: the first merge-table hash indexed only on the second symbol, making lookups O(n) and the engine 80x slower than the reference (pilot 706 rows/s); the splitmix64 fix made it 43x faster (pilot 12,350 rows/s). The local parity gate could not reproduce the HF digest for stock code either (local stock bake gives a different digest than HF for the same code/data/tokenizer — an environment difference, not a code bug), so the HF pilot + full measure are the validation that counts here."
+limitations: "CPU data-processing row only (whole 100k-row FineWeb-Edu sample, max_length 4096, packing BFD, 16 pinned CPUs); the tokenization row, SFT step-time, and other models/GPU types were not measured. Single H200 machine type (HF Jobs, GPU idle — the row is CPU-only). The 4.28x is a median over 3 repeats per side; single launches vary (base 2,355-2,727 rows/s, head 10,477-12,920 rows/s). The native engine covers the O200K and TEKKEN lexers only; other tokenizers fall back to the stock HF path with a loud warning, so the output never changes silently. No Parquet decoder (stock load) and no hardening in this reduced reimplementation."
 extra: {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-data-processing-cpu16"}
