@@ -158,16 +158,21 @@ def build_text_row_processor(
     text_field: str = "text",
     append_eos: bool = True,
     truncate: bool = True,
+    build_attention_mask: bool = True,
 ) -> Callable[[dict[str, Any]], dict[str, Any]]:
     """Row map for raw-text (pretraining) documents: a trailing EOS per document so packing keeps boundaries, the typed
     rejection row for empty text. ``truncate=False`` when packing leaves the overflow to the strategy (``bfd_split``
-    keeps it, ``bfd`` drops it)."""
+    keeps it, ``bfd`` drops it). ``build_attention_mask=False`` skips the all-ones mask: packed rows carry no mask
+    (the packer drops it, no collator reads it, it is not in the digest), so building it is pure Arrow I/O overhead.
+    The rejection row then carries ``input_ids`` alone, keeping the schema uniform."""
     eos_id = tokenizer.eos_token_id
 
     def process_row(row: dict[str, Any]) -> dict[str, Any]:
         text = row.get(text_field)
         if not isinstance(text, str) or not text:
-            return build_rejection_row()
+            if build_attention_mask:
+                return build_rejection_row()
+            return {"input_ids": [0]}
         ids = tokenizer(text, add_special_tokens=False, truncation=False)["input_ids"]
         add_eos = append_eos and eos_id is not None
         # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
@@ -177,6 +182,8 @@ def build_text_row_processor(
                 ids = ids[:cap]
         if add_eos:
             ids = ids + [eos_id]
-        return {"input_ids": ids, "attention_mask": [1] * len(ids)}
+        if build_attention_mask:
+            return {"input_ids": ids, "attention_mask": [1] * len(ids)}
+        return {"input_ids": ids}
 
     return process_row
