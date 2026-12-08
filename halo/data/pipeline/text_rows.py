@@ -1,6 +1,7 @@
 """Text row processors: the per-row chat render and tokenization a coordinated map runs over a text corpus."""
 
 import functools
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -20,6 +21,8 @@ from halo.data.conversation import (
 )
 from halo.data.pipeline.rejected_rows import build_rejection_row
 from halo.models.introspection.context_window import is_bounded_length
+
+logger = logging.getLogger(__name__)
 
 _TEXT_RENDER_KNOBS = (
     "conversation_field",
@@ -152,6 +155,21 @@ def build_chat_row_processor(
     return process_row
 
 
+def _finish_ids(ids: list[int], max_length: int, append_eos: bool, eos_id: int | None, truncate: bool) -> list[int]:
+    """Truncate + append EOS, exactly as the stock row processor does. The
+    native batch path shares this so the two encoders can only differ in
+    how the raw ids are produced, never in the post-processing."""
+    add_eos = append_eos and eos_id is not None
+    # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
+    if truncate:
+        cap = max_length - 1 if add_eos else max_length
+        if len(ids) > cap:
+            ids = ids[:cap]
+    if add_eos:
+        ids = ids + [eos_id]
+    return ids
+
+
 def build_text_row_processor(
     tokenizer: PreTrainedTokenizer,
     max_length: int,
@@ -174,14 +192,7 @@ def build_text_row_processor(
                 return build_rejection_row()
             return {"input_ids": [0]}
         ids = tokenizer(text, add_special_tokens=False, truncation=False)["input_ids"]
-        add_eos = append_eos and eos_id is not None
-        # Reserve the last slot for EOS before appending, so an at/over-max_length doc keeps its EOS.
-        if truncate:
-            cap = max_length - 1 if add_eos else max_length
-            if len(ids) > cap:
-                ids = ids[:cap]
-        if add_eos:
-            ids = ids + [eos_id]
+        ids = _finish_ids(ids, max_length, append_eos, eos_id, truncate)
         if build_attention_mask:
             return {"input_ids": ids, "attention_mask": [1] * len(ids)}
         return {"input_ids": ids}
@@ -196,18 +207,48 @@ def build_text_batch_processor(
     append_eos: bool = True,
     truncate: bool = True,
     build_attention_mask: bool = True,
+    batch_encode: Callable[[list[str]], list[list[int]] | None] | None = None,
 ) -> Callable[[dict[str, Any]], dict[str, Any]]:
     """Batched twin of :func:`build_text_row_processor` for a fused map+filter pass: it tokenizes one row at a time
     with the same single-row calls (so the ids are identical — no batch-tokenizer divergence) and drops invalid rows
     inline instead of emitting rejection rows for a later filter pass. The drop predicate is exactly the filter's
     (``is_valid_example`` with no mask to check): a non-string or empty text, or an empty id list. A batch that drops
     every row returns no rows for it; a first batch that is empty cannot infer features, so the caller must fail loud
-    if the whole map keeps nothing."""
+    if the whole map keeps nothing.
+
+    When ``batch_encode`` is given (a native bulk encoder), one call encodes the whole batch and the same
+    truncate/EOS/filter logic is applied per row; the raw ids it returns must equal the HF single-row ids, which
+    the wrapper proves with a parity probe before the map. A ``None`` result from it falls back to the per-row HF
+    calls with a LOUD warning -- the output is unchanged, only slower."""
     row_processor = build_text_row_processor(
         tokenizer, max_length, text_field, append_eos, truncate, build_attention_mask
     )
+    eos_id = tokenizer.eos_token_id
 
     def process_batch(batch: dict[str, Any]) -> dict[str, Any]:
+        if batch_encode is not None:
+            texts = batch[text_field]
+            valid_texts = [t for t in texts if isinstance(t, str) and t]
+            raw_lists = batch_encode(valid_texts) if valid_texts else []
+            if raw_lists is not None and len(raw_lists) == len(valid_texts):
+                out_ids: list[list[int]] = []
+                out_mask: list[list[int]] = []
+                for raw in raw_lists:
+                    ids = _finish_ids(list(raw), max_length, append_eos, eos_id, truncate)
+                    if not ids:
+                        continue  # same predicate the filter applies (empty ids)
+                    out_ids.append(ids)
+                    if build_attention_mask:
+                        out_mask.append([1] * len(ids))
+                out: dict[str, Any] = {"input_ids": out_ids}
+                if build_attention_mask:
+                    out["attention_mask"] = out_mask
+                return out
+            logger.warning(
+                "native BPE batch_encode failed for a batch of %d texts; falling back to per-row "
+                "HF tokenization for this batch (output unchanged, slower)",
+                len(valid_texts),
+            )
         out_ids: list[list[int]] = []
         out_mask: list[list[int]] = []
         for text in batch[text_field]:
