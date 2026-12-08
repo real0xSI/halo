@@ -67,6 +67,27 @@ static inline uint64_t nb_fnv1a(const uint8_t *data, size_t len) {
     return h;
 }
 
+/* ---- 64-bit mix (splitmix64 finalizer): avalanches every input bit
+ * into the low bits, so a table index taken from the low bits depends
+ * on the whole key. The old merge hash (key * FNV_PRIME) was broken:
+ * (a<<32)*prime is a multiple of 2^32, so the index depended only on
+ * the second symbol b -- every merge pair sharing b clustered in one
+ * bucket and lookups degraded to O(n) (measured ~80x slower than the
+ * reference engine). ---- */
+static inline uint64_t nb_hash_u64(uint64_t x) {
+    x ^= x >> 30;
+    x *= 0xbf58476d1ce4e5b9ULL;
+    x ^= x >> 27;
+    x *= 0x94d049bb133111ebULL;
+    x ^= x >> 31;
+    return x;
+}
+
+static inline uint64_t nb_merge_hash(int32_t a, int32_t b) {
+    uint64_t key = ((uint64_t)(uint32_t)a << 32) | (uint32_t)b;
+    return nb_hash_u64(key);
+}
+
 /* ---- GPT-2 byte-level alphabet (byte <-> unicode code point). ----
  * The 256 bytes map to code points as: printable ASCII 33..126 and
  * 161..172, 174..255 map to themselves; the remaining 68 bytes map to
@@ -154,7 +175,7 @@ static inline int nb_merge_lookup(const NativeBpeEngine *e, int32_t a, int32_t b
                                   uint32_t *rank_out, int32_t *merged_out) {
     if (e->merges_cap == 0) return 0;
     uint64_t key = ((uint64_t)(uint32_t)a << 32) | (uint32_t)b;
-    uint64_t h = key * 1099511628211ULL ^ 14695981039346656037ULL;
+    uint64_t h = nb_merge_hash(a, b);
     uint32_t mask = e->merges_cap - 1;
     uint32_t idx = (uint32_t)(h & mask);
     while (1) {

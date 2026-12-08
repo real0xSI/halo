@@ -292,7 +292,7 @@ static int nb_merge_grow(NativeBpeEngine *e) {
     for (uint32_t i = 0; i < e->merges_cap; i++) {
         NbMergeSlot *s = &e->merges[i];
         if (!s->used) continue;
-        uint64_t h = s->key * 1099511628211ULL ^ 14695981039346656037ULL;
+        uint64_t h = nb_merge_hash((int32_t)(s->key >> 32), (int32_t)(s->key & 0xFFFFFFFFu));
         uint32_t idx = (uint32_t)(h & mask);
         while (nt[idx].used) idx = (idx + 1) & mask;
         nt[idx] = *s;
@@ -308,7 +308,7 @@ static int nb_merge_insert(NativeBpeEngine *e, int32_t a, int32_t b, uint32_t ra
         if (!nb_merge_grow(e)) return 0;
     }
     uint64_t key = ((uint64_t)(uint32_t)a << 32) | (uint32_t)b;
-    uint64_t h = key * 1099511628211ULL ^ 14695981039346656037ULL;
+    uint64_t h = nb_merge_hash(a, b);
     uint32_t mask = e->merges_cap - 1;
     uint32_t idx = (uint32_t)(h & mask);
     while (1) {
