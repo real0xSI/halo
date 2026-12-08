@@ -9,7 +9,7 @@ schema: 1
 
 track: "ft-gpt-oss"
 
-partner_tracks: []
+partner_tracks: [openrouter]
 
 title: "SFT gpt-oss-20b for code — the eval was wrong, not the model"
 
@@ -62,8 +62,8 @@ finetune:
   post: "https://x.com/superiswonz/status/2129936061463970113"
 
 partner:
-  used: ""
-  url: ""
+  used: "OpenRouter - blinded A/B judge panel on 60 problems (30 HumanEval + 30 MBPP, first sample of n=5, seed 7) comparing base vs trained ft-gpt-oss outputs: 2 judges (Nvidia Nemotron 3 Ultra 550B, Meta Muse Ember 1.1), 120 judgments; trained won 71 (59%), base 9 (8%), tied 40 (33%). Cost $0.069 (110 judgments on free routes, 10 paid)."
+  url: "https://huggingface.co/spaces/real0xSI/halo-writeup"
   video: ""
 
 final_review: true
