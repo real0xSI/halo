@@ -1,8 +1,6 @@
 """Text row processors: the per-row chat render and tokenization a coordinated map runs over a text corpus."""
 
 import functools
-
-import numpy as np
 from collections.abc import Callable
 from typing import Any
 
@@ -199,53 +197,32 @@ def build_text_batch_processor(
     truncate: bool = True,
     build_attention_mask: bool = True,
 ) -> Callable[[dict[str, Any]], dict[str, Any]]:
-    """Batched twin of :func:`build_text_row_processor` for a fused map+filter pass: ONE tokenizer call per batch
-    (``tokenizer(texts, ...)``) instead of one call per document, invalid rows dropped inline instead of emitting
-    rejection rows for a later filter pass. The drop predicate is exactly the filter's (``is_valid_example`` with no
-    mask to check): a non-string or empty text, or an empty id list. A batch that drops every row returns no rows
-    for it; a first batch that is empty cannot infer features, so the caller must fail loud if the whole map keeps
-    nothing. Columns are returned as numpy object arrays of int64 arrays, so datasets' Arrow conversion shares the
-    buffers instead of converting every Python int (measured locally: -2.2% of map wall; output table identical,
-    values + schema).
-    The ids are bit-identical to the per-row calls: the same tokenizer, same flags (``add_special_tokens=False``,
-    no truncation inside the tokenizer), no padding — and the EOS append / truncation rules below are exactly
-    :func:`build_text_row_processor`'s, applied per row after the call. (Gate 1's slice once reported batched !=
-    single: that comparison was a harness bug — it compared the raw batched ids against EOS-appended single ids.
-    Re-checked locally on 2.000 real FineWeb-Edu docs: 0 mismatches, raw and EOS-appended, including the 5 longest
-    docs up to 25.967 tokens.)
-    Why this is faster here, and only here: the win is the per-document Python call overhead (1.000 calls per
-    batch become 1), NOT the Rust encoder parallelising across documents — Halo sets
-    ``TOKENIZERS_PARALLELISM=false`` at import, so the batch encoder runs sequentially and the win is pure
-    overhead removal (measured locally: -14.5% of map wall at num_proc=4 with the flag set, vs -1.8% with the
-    encoder's rayon pool left on and oversubscribing 16 workers)."""
-    eos_id = tokenizer.eos_token_id
-    add_eos = append_eos and eos_id is not None
-    cap = (max_length - 1 if add_eos else max_length) if truncate else None
+    """Batched twin of :func:`build_text_row_processor` for a fused map+filter pass: it tokenizes one row at a time
+    with the same single-row calls (so the ids are identical — no batch-tokenizer divergence) and drops invalid rows
+    inline instead of emitting rejection rows for a later filter pass. The drop predicate is exactly the filter's
+    (``is_valid_example`` with no mask to check): a non-string or empty text, or an empty id list. A batch that drops
+    every row returns no rows for it; a first batch that is empty cannot infer features, so the caller must fail loud
+    if the whole map keeps nothing."""
+    row_processor = build_text_row_processor(
+        tokenizer, max_length, text_field, append_eos, truncate, build_attention_mask
+    )
 
     def process_batch(batch: dict[str, Any]) -> dict[str, Any]:
-        texts = batch[text_field]
-        kept = [t for t in texts if isinstance(t, str) and t]
-        if not kept:
-            out: dict[str, Any] = {"input_ids": np.empty(0, dtype=object)}
-            if build_attention_mask:
-                out["attention_mask"] = np.empty(0, dtype=object)
-            return out
-        enc = tokenizer(kept, add_special_tokens=False, truncation=False)["input_ids"]
-        arrs: list[np.ndarray] = []
-        masks: list[np.ndarray] = []
-        for ids in enc:
-            if cap is not None and len(ids) > cap:
-                ids = ids[:cap]
-            if add_eos:
-                ids = ids + [eos_id]
+        out_ids: list[list[int]] = []
+        out_mask: list[list[int]] = []
+        for text in batch[text_field]:
+            if not isinstance(text, str) or not text:
+                continue  # dropped inline; was the rejection row + filter pass
+            row = row_processor({text_field: text})
+            ids = row["input_ids"]
             if not ids:
                 continue  # same predicate the filter applies (empty ids); unreachable for real text with EOS
-            arrs.append(np.asarray(ids, dtype=np.int64))
+            out_ids.append(ids)
             if build_attention_mask:
-                masks.append(np.ones(len(ids), dtype=np.int64))
-        out: dict[str, Any] = {"input_ids": np.array(arrs, dtype=object)}
+                out_mask.append(row["attention_mask"])
+        out: dict[str, Any] = {"input_ids": out_ids}
         if build_attention_mask:
-            out["attention_mask"] = np.array(masks, dtype=object)
+            out["attention_mask"] = out_mask
         return out
 
     return process_batch
