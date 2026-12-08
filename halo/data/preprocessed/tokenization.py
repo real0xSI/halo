@@ -163,6 +163,10 @@ def _row_processor(
             text_field=config.text_field,
             append_eos=config.append_eos,
             truncate=not config.pack_sequences,
+            # Packed text rows never read the mask again: the packer drops it,
+            # it is not in the digest, and the packing collator rebuilds it.
+            # Skipping it saves the column's Arrow I/O (L2).
+            build_attention_mask=not config.pack_sequences,
         )
     return build_chat_row_processor(
         tokenizer=tokenizer,
