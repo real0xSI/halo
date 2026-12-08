@@ -1,30 +1,38 @@
 #!/usr/bin/env python3
 """Generate the Unicode category tables for native_bpe (my own code).
 
-The C99 byte-level BPE lexer classifies every code point into one of 9
-categories (OTHER, Lu, Lt, Lm, Lo, Ll, M, N, White_Space). The categories
-come from Python's ``unicodedata`` (Unicode 15.0 in this Python) plus the
-fixed Unicode White_Space list. The tables are two-stage (256-code-point
-blocks, deduplicated) so the lookup is one indirection.
-
-Run once; the generated header is committed next to this script. The header
-is what the C code includes -- nothing runs this generator at build time.
+Run once; the generated header is committed next to this script and is
+what the C code includes -- nothing runs this generator at build time.
 """
+
+import logging
 import unicodedata
+
+logger = logging.getLogger(__name__)
 
 # Category codes -- must match native_bpe_common.h.
 OTHER, LU, LT, LM, LO, LL, M, N, WS = 0, 1, 2, 3, 4, 5, 6, 7, 8
 
 # Unicode White_Space property (fixed list, stable across versions).
 WHITE_SPACE = set(
-    list(range(0x09, 0x0E)) + [0x20, 0x85, 0xA0, 0x1680]
-    + list(range(0x2000, 0x200B)) + [0x2028, 0x2029, 0x202F, 0x205F, 0x3000]
+    list(range(0x09, 0x0E))
+    + [0x20, 0x85, 0xA0, 0x1680]
+    + list(range(0x2000, 0x200B))
+    + [0x2028, 0x2029, 0x202F, 0x205F, 0x3000]
 )
 
 CAT_BY_UNICODE_CAT = {
-    "Lu": LU, "Lt": LT, "Lm": LM, "Lo": LO, "Ll": LL,
-    "Mn": M, "Mc": M, "Me": M,
-    "Nd": N, "Nl": N, "No": N,
+    "Lu": LU,
+    "Lt": LT,
+    "Lm": LM,
+    "Lo": LO,
+    "Ll": LL,
+    "Mn": M,
+    "Mc": M,
+    "Me": M,
+    "Nd": N,
+    "Nl": N,
+    "No": N,
 }
 
 
@@ -41,7 +49,7 @@ def main() -> None:
     stage2: list[bytes] = []
     stage1: list[int] = []
     for base in range(0, 0x110000, 256):
-        blk = bytes(cats[base:base + 256])
+        blk = bytes(cats[base : base + 256])
         idx = blocks.get(blk)
         if idx is None:
             idx = len(stage2)
@@ -61,7 +69,7 @@ def main() -> None:
     out.append("")
     out.append("static const uint16_t nb_uni_stage1[0x1100] = {")
     for i in range(0, len(stage1), 16):
-        out.append("    " + ", ".join(str(v) for v in stage1[i:i + 16]) + ",")
+        out.append("    " + ", ".join(str(v) for v in stage1[i : i + 16]) + ",")
     out.append("};")
     out.append("")
     out.append("static const uint8_t nb_uni_stage2[NB_UNI_STAGE2_BLOCKS][256] = {")
@@ -79,7 +87,7 @@ def main() -> None:
     path = __file__.rsplit("/", 1)[0] + "/native_bpe_unicode.h"
     with open(path, "w") as f:
         f.write("\n".join(out))
-    print(f"wrote {path}: {len(stage1)} stage1 entries, {len(stage2)} unique blocks")
+    logger.info("wrote %s: %d stage1 entries, %d unique blocks", path, len(stage1), len(stage2))
 
 
 if __name__ == "__main__":

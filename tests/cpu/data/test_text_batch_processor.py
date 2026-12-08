@@ -3,8 +3,6 @@
 ``attention_mask`` the packer drops and the digest never sees; unpacked rows
 keep it, and the rejection row stays schema-uniform either way."""
 
-from unittest.mock import MagicMock
-
 from datasets import Dataset
 
 from halo.data.pipeline.rejected_rows import is_valid_example
@@ -13,15 +11,22 @@ from halo.data.pipeline.text_rows import build_text_batch_processor, build_text_
 EOS = 200002
 
 
-def make_tokenizer() -> MagicMock:
+def make_tokenizer() -> "FakeTokenizer":
     """Deterministic stand-in: ids are the characters' codes, so the test
-    needs no model download."""
-    tok = MagicMock()
-    tok.eos_token_id = EOS
-    tok.side_effect = lambda text, add_special_tokens=False, truncation=False: {
-        "input_ids": [ord(c) % 1000 + 10 for c in text]
-    }
-    return tok
+    needs no model download. A plain picklable class (not a MagicMock):
+    ``Dataset.map`` fingerprints the processor with dill, and dill cannot
+    pickle a MagicMock, so the map tests would fail on hashing instead of
+    on the behaviour they pin."""
+    return FakeTokenizer()
+
+
+class FakeTokenizer:
+    """Deterministic stand-in tokenizer: ids are the characters' codes."""
+
+    eos_token_id = EOS
+
+    def __call__(self, text, add_special_tokens=False, truncation=False):
+        return {"input_ids": [ord(c) % 1000 + 10 for c in text]}
 
 
 def test_text_row_processor_skips_mask_when_asked():

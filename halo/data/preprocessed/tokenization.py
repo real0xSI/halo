@@ -29,6 +29,11 @@ from halo.data.pipeline.text_rows import (
     build_text_row_processor,
     text_render_kwargs,
 )
+
+try:  # Optional: the native BPE bulk encoder. Any import failure falls back to the stock HF path.
+    from halo.data.preprocessed.native_bpe import try_prepare_native_engine
+except ImportError:  # pragma: no cover - native module unavailable
+    try_prepare_native_engine = None
 from halo.data.pipeline.vlm_rows import build_vlm_history
 from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.turn_markers import resolve_eos_token_ids, tokenize_response_template
@@ -183,10 +188,14 @@ def _row_processor(
 
 
 def _batch_row_processor(
-    config: PreprocessingConfig, tokenizer: PreTrainedTokenizer
+    config: PreprocessingConfig,
+    tokenizer: PreTrainedTokenizer,
+    batch_encode: Callable | None = None,
 ) -> Callable:
     """The batched twin of :func:`_row_processor` for packed text: the same per-row
-    tokenization, invalid rows dropped inline (L3), no attention_mask built (L2)."""
+    tokenization, invalid rows dropped inline (L3), no attention_mask built (L2).
+    When ``batch_encode`` is given, one native call encodes each batch; a ``None``
+    result from it falls back to the per-row HF calls with a LOUD warning."""
     return build_text_batch_processor(
         tokenizer=tokenizer,
         max_length=config.max_length,
@@ -194,7 +203,31 @@ def _batch_row_processor(
         append_eos=config.append_eos,
         truncate=not config.pack_sequences,
         build_attention_mask=not config.pack_sequences,
+        batch_encode=batch_encode,
     )
+
+
+def _try_native_batch_encode(
+    dataset: Dataset, tokenizer: PreTrainedTokenizer, config: PreprocessingConfig
+) -> Callable | None:
+    """Prepare the native bulk encoder for the packed-text map, or None.
+
+    Eagerly builds + probes the engine in this (parent) process so forked
+    map workers inherit it; a worker that starts fresh creates it lazily.
+    Any refusal returns None with a LOUD warning and the stock HF path runs.
+    """
+    if try_prepare_native_engine is None:
+        return None
+    sample_texts = None
+    try:
+        head = dataset[0:32]
+        sample_texts = [t for t in head[config.text_field] if isinstance(t, str) and t]
+    except Exception:  # noqa: BLE001 -- samples are a bonus, the fixed probes suffice
+        sample_texts = None
+    batch_encode = try_prepare_native_engine(tokenizer, config.model_name_or_path, sample_texts)
+    if batch_encode is None:
+        logger.warning("native BPE unavailable for this tokenizer; tokenizing with the stock HF path")
+    return batch_encode
 
 
 def _bake_labels(
@@ -260,10 +293,14 @@ def tokenize_dataset(
         # the separate filter pass (a full Arrow read+write) is gone. The drop
         # predicate is exactly the filter's (empty ids); in this row it drops
         # 0 rows. L2 rides along: no attention_mask column is built.
+        # Native BPE: one C call per batch replaces the per-row HF calls when
+        # the tokenizer passes the eligibility gates + parity probe; the
+        # truncate/EOS/filter logic is identical, so the digest is unchanged.
+        batch_encode = _try_native_batch_encode(dataset, tokenizer, config)
         original_len = len(dataset)
         tokenized = coordinated_map(
             dataset,
-            _batch_row_processor(config, tokenizer),
+            _batch_row_processor(config, tokenizer, batch_encode),
             desc=f"tokenizing {split_name}",
             num_proc=resolve_map_num_proc(config.num_proc),
             batched=True,

@@ -1,35 +1,24 @@
 """Python wrapper for the native byte-level BPE engine (own implementation).
 
-Method note: the approach -- a C99 byte-level BPE bulk encoder with a
-parity probe against the HF backend and a clean fallback -- follows the
-method published by Droptops / Manny (github.com/Droptops/halo, branch
-opt-mistral, commit 1efd3e8d47aa), which is named in `builds_on`. The C
-code and this wrapper are written from scratch.
-
-Contract:
-- The engine returns RAW token ids only (no EOS, no truncation). The bake
-  applies its truncate/EOS/filter rules exactly as the stock path does, so
-  a digest match reduces to: C encode(text) == HF encode(text) per doc.
-- The wrapper FAILS LOUD: any refusal, compile failure, or probe mismatch
-  logs a clear warning and returns None; the caller then uses the stock
-  HF path. It never silently changes results.
-- The C sources are compiled in the background (parallel with the
-  tokenizer load) into an ephemeral TemporaryDirectory and unlinked
-  after dlopen, so no kernel is compiled or loaded mid-run.
+Method follows the published approach of Droptops/Manny, named in
+``builds_on``; the C code and this wrapper are written from scratch.
+The engine returns RAW ids only; a refusal FAILS LOUD (warning + None).
 """
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import json
 import logging
 import os
 import subprocess
-import sys
 import tempfile
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
+
+from huggingface_hub import snapshot_download
 
 logger = logging.getLogger(__name__)
 
@@ -131,7 +120,10 @@ def check_eligibility(tokenizer_bytes: bytes) -> dict:
     vocab/merges themselves are never parsed in Python -- the C engine
     reads them. The header slice ends before '"vocab"', so the model
     object's scalar fields are extracted one by one from the model
-    region instead of decoding the (truncated) model object.
+    region instead of decoding the (truncated) model object. This
+    relies on the tokenizers library's fixed serialization order
+    (type, flags, affixes, vocab, merges): the affix fields always
+    precede "vocab" in a real tokenizer.json.
     """
     reasons: list[str] = []
     vocab_pos = tokenizer_bytes.find(b'"vocab"')
@@ -145,7 +137,7 @@ def check_eligibility(tokenizer_bytes: bytes) -> dict:
         if pos < 0:
             return None
         try:
-            val, _ = json.JSONDecoder().raw_decode(text[pos + len(marker):].lstrip())
+            val, _ = json.JSONDecoder().raw_decode(text[pos + len(marker) :].lstrip())
             return val
         except json.JSONDecodeError:
             return None
@@ -159,7 +151,6 @@ def check_eligibility(tokenizer_bytes: bytes) -> dict:
     model_pos = head.find('"model":')
     model_region = head[model_pos:] if model_pos >= 0 else ""
     model_type = _field(model_region, "type")
-    ignore_merges = _field(model_region, "ignore_merges")
     byte_fallback = _field(model_region, "byte_fallback")
     dropout = _field(model_region, "dropout")
     prefix = _field(model_region, "continuing_subword_prefix")
@@ -283,9 +274,12 @@ def _load_lib(so_path: str):
 class NativeBpe:
     """A native BPE engine for one tokenizer, or None when refused.
 
-    Use try_create(); it returns None (with a LOUD warning) on any
-    refusal, compile failure, or probe mismatch. The caller then uses
-    the stock HF path -- results never change silently.
+    The engine returns RAW token ids only (no EOS, no truncation); the
+    bake applies its truncate/EOS/filter rules exactly as the stock path
+    does, so a digest match reduces to C encode(text) == HF encode(text)
+    per document. Use try_create(); it returns None (with a LOUD warning)
+    on any refusal, compile failure, or probe mismatch. The caller then
+    uses the stock HF path -- results never change silently.
     """
 
     def __init__(self, lib, engine, lexer_id: int):
@@ -295,8 +289,7 @@ class NativeBpe:
         self._closed = False
 
     @classmethod
-    def try_create(cls, tokenizer_bytes: bytes, hf_tokenizer, sample_texts=None,
-                   compile_timeout: float = 300.0):
+    def try_create(cls, tokenizer_bytes: bytes, hf_tokenizer, sample_texts=None, compile_timeout: float = 300.0):
         """Build + probe an engine; return None on any refusal/failure."""
         elig = check_eligibility(tokenizer_bytes)
         if not elig["ok"]:
@@ -326,10 +319,7 @@ class NativeBpe:
             probes.extend(sample_texts[:32])
         for text in probes:
             want = hf_tokenizer.encode(text, add_special_tokens=False)
-            if isinstance(want, list):
-                want_ids = want
-            else:
-                want_ids = want.ids
+            want_ids = want if isinstance(want, list) else want.ids
             got = handle.encode_one(text)
             if got is None or got != list(want_ids):
                 logger.warning(
@@ -365,17 +355,116 @@ class NativeBpe:
             return None
         try:
             out = ctypes.cast(ptr, ctypes.POINTER(_NbBatchOut)).contents
-            return [list(out.ids[out.offsets[k]: out.offsets[k] + out.lens[k]]) for k in range(n)]
+            return [list(out.ids[out.offsets[k] : out.offsets[k] + out.lens[k]]) for k in range(n)]
         finally:
             self._lib.native_bpe_free_batch(ptr)
 
     def close(self):
         if not self._closed:
             self._closed = True
-            try:
+            with contextlib.suppress(Exception):
                 self._lib.native_bpe_destroy(self._engine)
-            except Exception:
-                pass
 
     def __del__(self):
         self.close()
+
+
+# ----------------------------------------------------------------------
+# Worker-engine plumbing (map-function safe).
+#
+# The map function handed to datasets.map is fingerprinted with dill,
+# and a CDLL / engine handle cannot be pickled -- so the map function
+# must close over PICKLABLE data only (a tokenizer.json path + lexer
+# id). The engine itself lives in a module global: the parent process
+# creates it eagerly before the map (forked workers inherit it), and a
+# worker that starts fresh (spawn / fresh import) creates it lazily on
+# first use. Either way a failure returns None and the caller falls
+# back to the stock HF path with a LOUD warning.
+# ----------------------------------------------------------------------
+
+_worker_engine: NativeBpe | None = None
+_worker_engine_key: tuple | None = None
+
+
+def resolve_tokenizer_json_path(model_name_or_path: str) -> str | None:
+    """Locate tokenizer.json for a model id or a local directory."""
+    p = Path(model_name_or_path)
+    if p.is_dir():
+        cand = p / "tokenizer.json"
+        if cand.is_file():
+            return str(cand)
+    try:
+        d = snapshot_download(model_name_or_path, allow_patterns=["tokenizer.json"])
+        cand = Path(d) / "tokenizer.json"
+        if cand.is_file():
+            return str(cand)
+    except Exception as exc:  # noqa: BLE001 -- best-effort resolution
+        logger.warning("native BPE: cannot locate tokenizer.json for %s: %s", model_name_or_path, exc)
+    return None
+
+
+def _ensure_worker_engine(
+    tokenizer_json_path: str, lexer_id: int, hf_tokenizer, sample_texts=None
+) -> NativeBpe | None:
+    """Return the engine for this process (fork-inherited or lazily built)."""
+    global _worker_engine, _worker_engine_key
+    spec = (os.path.abspath(tokenizer_json_path), lexer_id)
+    if _worker_engine is not None and _worker_engine_key == spec:
+        return _worker_engine
+    try:
+        raw = Path(tokenizer_json_path).read_bytes()
+    except Exception as exc:  # noqa: BLE001 -- best-effort resolution
+        logger.warning("native BPE: cannot read %s: %s", tokenizer_json_path, exc)
+        return None
+    eng = NativeBpe.try_create(raw, hf_tokenizer, sample_texts)
+    if eng is None:
+        return None
+    _worker_engine = eng
+    _worker_engine_key = spec
+    return eng
+
+
+def make_batch_encode(tokenizer_json_path: str, lexer_id: int, hf_tokenizer, sample_texts=None):
+    """Return a batch_encode callable closing over picklable data only.
+
+    ``batch_encode(texts) -> list[list[int]] | None``: one C call per
+    batch (num_threads=1 -- the map already runs 16 worker processes).
+    None on any failure; the caller falls back to per-row HF encoding.
+    """
+    spec_path = os.path.abspath(tokenizer_json_path)
+
+    def batch_encode(texts):
+        eng = _ensure_worker_engine(spec_path, lexer_id, hf_tokenizer, sample_texts)
+        if eng is None:
+            return None
+        return eng.encode_batch(texts, num_threads=1)
+
+    return batch_encode
+
+
+def try_prepare_native_engine(tokenizer, model_name_or_path: str, sample_texts=None):
+    """Eagerly build + probe the engine in this (parent) process.
+
+    Returns a batch_encode callable, or None when the native path is
+    refused (eligibility, compile, probe) -- the caller then uses the
+    stock HF path. Forked map workers inherit the built engine.
+    """
+    json_path = resolve_tokenizer_json_path(model_name_or_path)
+    if json_path is None:
+        return None
+    try:
+        raw = Path(json_path).read_bytes()
+    except Exception as exc:  # noqa: BLE001 -- best-effort resolution
+        logger.warning("native BPE: cannot read %s: %s", json_path, exc)
+        return None
+    elig = check_eligibility(raw)
+    if not elig["ok"]:
+        logger.warning(
+            "native BPE REFUSED (eligibility): %s -- falling back to HF tokenizer",
+            "; ".join(elig["reasons"]),
+        )
+        return None
+    eng = _ensure_worker_engine(json_path, elig["lexer_id"], tokenizer, sample_texts)
+    if eng is None:
+        return None
+    return make_batch_encode(json_path, elig["lexer_id"], tokenizer, sample_texts)

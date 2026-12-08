@@ -22,6 +22,11 @@ from halo.data.conversation import TEMPLATE_COLUMN_KNOBS
 from halo.data.pipeline.coordinated_map import dataset_num_proc_override, ensure_cache_dir, scratch_dataset_maps
 from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.preprocessed.preparation import preprocess_dataset
+
+try:  # Optional: the native BPE bulk encoder. Any import failure falls back to the stock HF path.
+    from halo.data.preprocessed.native_bpe import start_native_compile
+except ImportError:  # pragma: no cover - native module unavailable
+    start_native_compile = None
 from halo.data.render_columns import reject_missing_render_column
 from halo.data.sources.loading import load_dataset_from_source, split_train_test
 from halo.data.sources.paths import EVAL_SPLIT_NAMES, METADATA_FILE, parse_dataset_destination, parse_s3_uri
@@ -85,6 +90,16 @@ def load_tokenizer(config: PreprocessingConfig) -> PreTrainedTokenizer:
     logger.info(f"Loading tokenizer from {config.model_name_or_path}")
     tokenizer = AutoTokenizer.from_pretrained(config.model_name_or_path, trust_remote_code=config.trust_remote_code)
     apply_tokenizer_overrides(tokenizer, config)
+
+    if config.mode == "text" and config.pack_sequences and start_native_compile is not None:
+        # Warm the native BPE compile at load, in the background, so no
+        # kernel is compiled or loaded in the middle of the run: the
+        # tokenizer load + dataset load overlap it, and the engine is built
+        # + probed before the map starts (see tokenize_dataset).
+        try:
+            start_native_compile()
+        except Exception:  # noqa: BLE001 -- best-effort warm-up; the stock path still works
+            logger.warning("native BPE background compile failed to start; using the stock HF path")
 
     logger.info(f"Tokenizer vocab size: {len(tokenizer)}")
     logger.info(f"Pad token: {tokenizer.pad_token}")
