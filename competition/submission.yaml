@@ -2,7 +2,7 @@
 # State: trajectories DONE (verified in public fork); contamination A decided;
 # generated_with verified from paper; numbers verified vs score JSONs.
 # DONE 2026-12-07: checkpoint URL filled (Hub upload verified live).
-# Writeup published 2026-12-07 (spaces/real0xSI/halo-writeup). final_review set TRUE 2026-12-07 (final submission). Still open: X post (Principal).
+# Writeup published 2026-12-07 (spaces/real0xSI/halo-writeup). final_review set TRUE 2026-12-07 (final submission). X post filled 2026-12-08 (x.com/superiswonz/status/2129936061463970113).
 # base_commit merged to upstream tip 70cd62be 2026-12-06 (merge 5e4b2727).
 
 schema: 1
@@ -59,7 +59,7 @@ finetune:
     - "Qwen: Qwen2.5-32B-Instruct"
   eval_command: "bash competition/eval/run_eval.sh <model> <seed>"
   eval_data: "HumanEval (164) + MBPP (500) via bigcode-evaluation-harness (openai/openai_humaneval, google-research-datasets/mbpp); tasks instruct-humaneval-nocontext (built-in) + instruct-mbpp-nocontext (competition/eval/instruct_mbpp_nocontext.py in this fork)"
-  post: ""
+  post: "https://x.com/superiswonz/status/2129936061463970113"
 
 partner:
   used: ""
