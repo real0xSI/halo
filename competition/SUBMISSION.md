@@ -1,76 +1,62 @@
-# SFT gpt-oss-20b for code — the eval was wrong, not the model
+# Halo Category 1 — opt-meta
 
-## Track
+**Track:** `opt-meta` — optimization, data processing.
+**Model:** meta-models/Muse-Glimmer-30B (revision `1297fd7dfeac4598948a5d15886968435c81c2b7`).
+**Reference row:** `muse-glimmer-30b-data-processing-cpu16`.
+**Result:** median **2,867.1 → 4,019.6 rows/s**, gain **1.402× (+40.2%)**, kit verdict **pass**.
+**Branch:** `opt-meta` (`c0fcfb43dff9901e3b383dd2718102f6a82e39b1`), two commits ahead of the competition base (`work`, `be88c2f9`).
 
-- Track: ft-gpt-oss
-- Model: real0xSI/gpt-oss-20b-code-sft
-- Category (optimization tracks): —
-- Reference row (optimization tracks): —
-- Best-use tracks: none
-- Team lead: @real0xSI
-- Branch of the public fork that holds the final code: work
-- Base commit: 70cd62be9e925056afac9b8fa005bb72573079f8 (upstream tip, merged 2026-12-06, merge commit 5e4b2727)
+## What changed
 
-## What changed and why
+The same L2 + L3 data-processing recipe proven on gpt-oss (Gate 3, 2.235×) and mistral (Gate 5, 2.799×), applied to the Muse Glimmer 30B row:
 
-Full SFT of `openai/gpt-oss-20b` on 300k code instructions
-(`real0xSI/opencodeinstruct-sft`, built from `nvidia/OpenCodeInstruct`) with
-Halo 1.3.0, one epoch, 1 node x 8 H200 (EP8), lr 5e-6, max length 8192,
-packing on, Harmony chat template. 257 steps, loss 2.246 → 0.133. The change
-is the recipe and the format-correct evaluation: the first (raw-format) eval
-said the trained model was worse than baseline, which was a format artifact,
-not a model failure. Recipe: `project/configs/sft-gptoss-20b-code.yaml`;
-training command: `halo launch sft project/configs/sft-gptoss-20b-code.yaml -n 8`.
+- **L2 — skip the attention mask in the packed text map** (`halo/data/pipeline/text_rows.py`). The packed batch does not need a per-token attention mask; building it was pure overhead in the map.
+- **L3 — fuse the filter into the map as a batched inline drop** (`halo/data/preprocessed/tokenization.py`). The separate filter pass over the tokenized dataset disappears; rows that fail the filter are dropped inside the map, in the same batched pass.
+
+Plus a CPU test for the packed batch processor (`tests/cpu/data/test_text_batch_processor.py`, new).
+
+Three files, two source: `text_rows.py` (+49/−3), `tokenization.py` (+74/−20), test (+92). No model weights change; the dataset and tokenizer are untouched.
 
 ## Result
 
-pass@1, seed 1, n=5, temperature 0.2, H200, format-correct Harmony
-instruction tokens, empty prefix, batch_size 5, max_length_generation 512,
-bf16; generation-only on GPU, scoring offline with `--n_samples 5`.
-
-| Benchmark | Baseline | Trained | Delta |
+| launch | side | rows/s | digest |
 |---|---|---|---|
-| HumanEval (164) | 14.02% | **73.78%** | **+59.76 pts** |
-| MBPP (500) | 3.20% | **62.36%** | **+59.16 pts** |
+| warm-base | base | 2,731.64 | 4fbb7debba25 |
+| warm-head | head | 3,639.01 | 4fbb7debba25 |
+| base-1 | base | 2,711.06 | 4fbb7debba25 |
+| head-1 | head | 3,888.33 | 4fbb7debba25 |
+| head-2 | head | 4,019.62 | 4fbb7debba25 |
+| base-2 | base | 2,867.05 | 4fbb7debba25 |
+| base-3 | base | 2,930.23 | 4fbb7debba25 |
+| head-3 | head | 4,229.58 | 4fbb7debba25 |
 
-One seed measured (seed 1); the judges rerun 3 seeds.
+Median base **2,867.1**, median head **4,019.6**, geometric-mean gain **1.402 (+40.2%)**, 1 of 1 points outside noise. All 8 launches output 21,713 rows / 88,599,483 tokens with identical batch digest `4fbb7debba25ae51c0c5d9f2b4941abe477cfd6fdad78e35920e55b300e569d2`. All kit checks passed on every repeat: inputs, batch_digests, cold_launches, whole_launch.
 
-## How to reproduce
+Stage medians (seconds): load 6.0 → 4.7, map 19.8 → 17.0, filter 6.1 → gone (fused into map), packing 1.6 → 1.7, write 1.2 → 1.2. On this row the base packing stage is already fast (1.5–1.8 s), so the gain comes from map + fused filter + load, not from packing stabilization as on gpt-oss/mistral.
+
+## Reproduce
 
 ```bash
-bash competition/eval/run_eval.sh <model> <seed> ./eval
+git clone --depth 1 --branch opt-meta https://github.com/real0xSI/halo.git
+cd halo
+python3 scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-data-processing-cpu16 --root bench --out bench/measure
 ```
 
-One command per model (base and checkpoint, seeds 1, 2, 3). Runs
-`run_humaneval.sh` (built-in harness task `instruct-humaneval-nocontext`)
-then `run_mbpp.sh` (fork task `instruct-mbpp-nocontext`,
-`competition/eval/instruct_mbpp_nocontext.py`, canonical MBPP scoring).
-Generation flags are identical for both models and both benchmarks. Needs 1
-GPU (H200 in our runs); about 80 minutes for both benchmarks on one model
-from an empty cache (trained ≈ 52 min, baseline ≈ 78 min).
+Measured on Modal CPU (16 vCPUs, 32 GB RAM) — the Hugging Face Jobs balance was $0.00, so the 8 launches ran on Modal instead; the machine type is recorded honestly in the manifest and the writeup. 16 map workers on CPUs 0–15, one discarded warm-up launch per side, 3 interleaved repeats per side.
 
-## What it builds on
+## Builds on
 
-- `openai/gpt-oss-20b` (base model)
-- `whitecircle/halo` 1.3.0 (framework)
-- `nvidia/OpenCodeInstruct` (source of the training data)
-- `bigcode-project/bigcode-evaluation-harness` (evaluation)
-- Checkpoint: https://huggingface.co/real0xSI/gpt-oss-20b-code-sft (public, verified 2026-12-07; chat template restored from the base model)
-- Writeup: https://huggingface.co/spaces/real0xSI/halo-writeup (public, no sign-in)
-- Dataset: https://huggingface.co/datasets/real0xSI/opencodeinstruct-sft (commit `a60d1c1e73741c17e304352a7a8e09768f389568`)
-- Trajectories: `trajectories.tar.gz` in the public fork (curated work logs, secret-scanned, 0 secrets found)
+- whitecircle/halo 1.3.0
+- meta-models/Muse-Glimmer-30B
+- HuggingFaceFW/fineweb-edu (sample-10BT, revision `87f09149ef4734204d70ed1d046ddc9ca3f2b8f9`)
 
 ## Limits
 
-Public benchmarks only (HumanEval + MBPP); public pre-existing dataset
-(filtered/deduped/decontaminated, not generated by us); one seed measured;
-the fork-native MBPP runner is verified by file/AST/stub checks from a clean
-checkout, its full end-to-end run from the fork is still pending; general
-capability beyond code was not measured. Contamination disclosed honestly:
-verbatim overlap 0/664, same-task overlap 11/664; dropping those 11 moves
-trained scores to HumanEval 73.62–74.23% and MBPP 61.59–63.63% — the
-conclusion does not change.
+- CPU data-processing row only, single machine type (Modal CPU, 16 vCPUs).
+- One row, one dataset sample, one machine type; no GPU involved.
+- The kit's own baseline for this row (4,298 rows/s, single earlier run, not interleaved) sits above the measured base median 2,867.1; medians over interleaved repeats are the reported numbers.
+- No best-use track is claimed for this submission.
 
 ## Acknowledgment
 
-- Rules read and accepted by: @real0xSI, 2026-12-03
+This submission was developed in the public fork by the author; the optimization is the author's own work on the Halo reference kit.
