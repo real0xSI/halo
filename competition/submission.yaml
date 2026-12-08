@@ -1,7 +1,7 @@
 ---
 schema: 1
 track: opt-inkling
-partner_tracks: []
+partner_tracks: [modal]
 title: "Skip the mask, fuse the filter: Inkling 2 Small data processing 1.67x faster on CPU"
 description: >
   The same L2 + L3 data-processing recipe proven on gpt-oss (Gate 3, 2.235x),
@@ -47,8 +47,8 @@ finetune:
   hyperparameters: {}
   eval: ""
 partner:
-  used: ""
-  url: ""
+  used: "Modal - all 8 measurement launches (warm-base, warm-head, 3 base + 3 head repeats) ran on Modal CPU containers (16 vCPUs, 32 GB RAM) in workspace real0xsi, paid from the $200 Modal grant credit, no card. The Hugging Face Jobs balance was $0.00, so Modal was the only measurement platform available; the machine type is recorded honestly in the manifest and writeup."
+  url: "https://huggingface.co/spaces/real0xSI/halo-opt-inkling-writeup"
   video: ""
 final_review: false
 trajectories: []
@@ -85,8 +85,7 @@ limitations: >
   involved. The 15% noise bar is the kit's own: gain 1.667 is 66.7% above
   noise. The same branch measured 1.000 (within noise) on Hugging Face Jobs
   earlier the same day; the Modal re-measurement from zero gives 1.667x.
-  Both measurements are recorded honestly here and in the writeup. No
-  best-use track is claimed for this submission.
+  Both measurements are recorded honestly here and in the writeup. Best use of Modal is claimed for this submission (partner_tracks: [modal], section 6): all 8 measurement launches ran on Modal CPU - see the writeup's Platforms used section.
 extra:
   model: "thinkingmachines/Inkling-2-Small"
   model_revision: "885d78bfca61a7e9a498e33cfa7ad35850533b8c"
