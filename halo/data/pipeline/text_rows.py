@@ -187,3 +187,42 @@ def build_text_row_processor(
         return {"input_ids": ids}
 
     return process_row
+
+
+def build_text_batch_processor(
+    tokenizer: PreTrainedTokenizer,
+    max_length: int,
+    text_field: str = "text",
+    append_eos: bool = True,
+    truncate: bool = True,
+    build_attention_mask: bool = True,
+) -> Callable[[dict[str, Any]], dict[str, Any]]:
+    """Batched twin of :func:`build_text_row_processor` for a fused map+filter pass: it tokenizes one row at a time
+    with the same single-row calls (so the ids are identical — no batch-tokenizer divergence) and drops invalid rows
+    inline instead of emitting rejection rows for a later filter pass. The drop predicate is exactly the filter's
+    (``is_valid_example`` with no mask to check): a non-string or empty text, or an empty id list. A batch that drops
+    every row returns no rows for it; a first batch that is empty cannot infer features, so the caller must fail loud
+    if the whole map keeps nothing."""
+    row_processor = build_text_row_processor(
+        tokenizer, max_length, text_field, append_eos, truncate, build_attention_mask
+    )
+
+    def process_batch(batch: dict[str, Any]) -> dict[str, Any]:
+        out_ids: list[list[int]] = []
+        out_mask: list[list[int]] = []
+        for text in batch[text_field]:
+            if not isinstance(text, str) or not text:
+                continue  # dropped inline; was the rejection row + filter pass
+            row = row_processor({text_field: text})
+            ids = row["input_ids"]
+            if not ids:
+                continue  # same predicate the filter applies (empty ids); unreachable for real text with EOS
+            out_ids.append(ids)
+            if build_attention_mask:
+                out_mask.append(row["attention_mask"])
+        out: dict[str, Any] = {"input_ids": out_ids}
+        if build_attention_mask:
+            out["attention_mask"] = out_mask
+        return out
+
+    return process_batch
