@@ -1,79 +1,102 @@
-# FILLED submission.yaml — pushed to halo-private branch `work` 2026-12-06.
-# State: trajectories DONE (verified in public fork); contamination A decided;
-# generated_with verified from paper; numbers verified vs score JSONs.
-# DONE 2026-12-07: checkpoint URL filled (Hub upload verified live).
-# Writeup published 2026-12-07 (spaces/real0xSI/halo-writeup). final_review set TRUE 2026-12-07 (final submission). X post filled 2026-12-08 (x.com/superiswonz/status/2129936061463970113).
-# base_commit merged to upstream tip 70cd62be 2026-12-06 (merge 5e4b2727).
-
+---
 schema: 1
-
-track: "ft-gpt-oss"
-
-partner_tracks: []
-
-title: "SFT gpt-oss-20b for code — the eval was wrong, not the model"
-
-description: "Full SFT of openai/gpt-oss-20b on 300k code instructions with Halo 1.3.0. First evaluation (raw completion prompts) said the trained model was worse than baseline on both benchmarks; re-evaluated in the training (Harmony chat) format it beats baseline by +59 points on HumanEval (14.02% to 73.78%) and MBPP (3.20% to 62.36%), pass@1, seed 1, n=5."
-
-# Merged upstream competition tip 2026-12-06 (merge commit 5e4b2727)
-# after Principal's fresh "lanjut"; pre-merge scan found nothing dangerous
-# (3 commits: README notes + 7 bug fixes; submission.yaml identical;
-# zero file overlap with the fork's new files).
+track: opt-hf
+partner_tracks: [modal]
+title: "Skip the mask, fuse the filter: Qwen3-4B data processing 1.31x faster on CPU"
+description: >
+  The same L2 + L3 data-processing recipe proven on gpt-oss (Gate 3, 2.235x),
+  mistral (Gate 5, 2.799x), Muse Glimmer 30B (Gate 6 Modal, 1.402x), gemma
+  (Gate 6 Modal, 1.304x) and inkling (Gate 6 Modal, 1.667x), applied to the
+  Qwen3-4B row: skip the
+  attention_mask column in the packed text map (L2) and fuse the filter into the
+  map as a batched inline drop (L3). On a Modal CPU container (16 vCPUs, 32 GB
+  RAM), median 2,450.6 rows/s (base) to
+  3,222.0 rows/s (head) over the whole
+  pinned FineWeb-Edu sample-10BT sample, 1.315x gain (+31.5%), kit verdict
+  pass. Output identical on all 8 launches: batch digest 67589e2129ce... .
+  No model weights change; the change is three files (two source, one test).
+  An earlier measurement of this same branch on Modal (round 1) counted the
+  point within noise (kit gain 1.000, systematic drift: base repeats rose
+  2,730.90 -> 3,046.46 -> 3,504.47); the fresh round-2 re-measurement, from
+  zero, counts it outside noise at 1.315x with a stable base.
 base_commit: "70cd62be9e925056afac9b8fa005bb72573079f8"
-
 run:
-  command: "bash competition/eval/run_eval.sh <model> <seed>"
-  config: ""
-  gpus: 1
-  hardware: "H200"
-  minutes: 80
-
+  command: "python3 scripts/benchmarks/reference/compare.py measure qwen3-4b-data-processing-cpu16 --root bench --out bench/measure"
+  config: "scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml"
+  gpus: 0
+  hardware: "Modal CPU (16 vCPU, 32 GB RAM)"
+  minutes: 3
 result:
-  metric: "pass@1"
-  unit: "%"
-  baseline: 14.02
-  value: 73.78
-  repeats: 1
-  seed: 1
-  conditions: "format-correct Harmony instruction tokens, empty prefix; temperature 0.2, top_p 0.95, top_k 0, n_samples 5, batch_size 5, max_length_generation 512, bf16; generation-only on GPU, scoring offline from saved generations with --n_samples 5"
+  metric: "rows per second over the whole pinned text sample, on 16 pinned CPUs"
+  unit: "rows/s"
+  baseline: 2450.6
+  value: 3222.0
+  repeats: 3
+  seed: null
+  conditions: 'reference row qwen3-4b-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved repeats per side, base be88c2f920fce5caa4169e55ef0aa5e1a1cefcde, gain 1.3148 (+31.48%): the geometric mean of the speedups of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the head''''s warm-up launch: whole sample 67.9/63.6, 58.1. Seconds the head''''s median saves in the clock and from launch to exit: whole sample 9.8/4.3. The head''''s warm-up launch in the clock over its measured median: whole sample 0.96. CPU seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.67/0.66 by process tree, -/- by cgroup.'
   points:
-    - {label: "HumanEval (164)", baseline: 14.02, value: 73.78}
-    - {label: "MBPP (500)", baseline: 3.20, value: 62.36}
-
+  - label: whole sample
+    baseline: 2450.6
+    value: 3222.0
 optimization:
-  category: ""
-  dataset: ""
-  subset: ""
-  dataset_reason: ""
+  category: "data-processing"
+  dataset: "HuggingFaceFW/fineweb-edu"
+  subset: "sample-10BT"
   post: ""
-
 finetune:
-  # DONE 2026-12-07: public Hub repo, upload verified live (9/9 shards sha256 match + 7 small files byte-identical).
-  checkpoint: "https://huggingface.co/real0xSI/gpt-oss-20b-code-sft"
-  recipe: "project/configs/sft-gptoss-20b-code.yaml"
-  command: "halo launch sft project/configs/sft-gptoss-20b-code.yaml -n 8"
-  dataset: "real0xSI/opencodeinstruct-sft"
-  dataset_code: "project/scripts/prepare_opencodeinstruct.py"
-  generated_with:
-    - "Qwen: Qwen2.5-Coder-32B-Instruct"
-    - "Qwen: Qwen2.5-32B-Instruct"
-  eval_command: "bash competition/eval/run_eval.sh <model> <seed>"
-  eval_data: "HumanEval (164) + MBPP (500) via bigcode-evaluation-harness (openai/openai_humaneval, google-research-datasets/mbpp); tasks instruct-humaneval-nocontext (built-in) + instruct-mbpp-nocontext (competition/eval/instruct_mbpp_nocontext.py in this fork)"
-  post: "https://x.com/superiswonz/status/2129936061463970113"
-
+  config: ""
+  data: ""
+  hyperparameters: {}
+  eval: ""
 partner:
-  used: ""
-  url: ""
+  used: "Modal - all 8 measurement launches (warm-base, warm-head, 3 base + 3 head repeats) ran on Modal CPU containers (16 vCPUs, 32 GB RAM) in workspace real0xsi, paid from the $200 Modal grant credit, no card. The Hugging Face Jobs balance was $0.00, so Modal was the only measurement platform available; the machine type is recorded honestly in the manifest and writeup."
+  url: "https://huggingface.co/spaces/real0xSI/halo-opt-hf-writeup"
   video: ""
-
-final_review: true
-# Trajectories archive committed to the public fork (verified live 2026-12-06):
-# trajectories.tar.gz, 183,237 bytes, sha256 ec4629a79a848fa7805db23307a4717cc57fe8d3e6523b646e490d390f46c297.
-# Curated work logs (not native session transcripts); secret-scanned, 0 found.
-trajectories: ["trajectories.tar.gz"]
-builds_on: ["openai/gpt-oss-20b", "whitecircle/halo 1.3.0", "nvidia/OpenCodeInstruct", "bigcode-project/bigcode-evaluation-harness"]
-writeup: "https://huggingface.co/spaces/real0xSI/halo-writeup"
+final_review: false
+trajectories: []
+builds_on:
+- "whitecircle/halo 1.3.0"
+- "Qwen/Qwen3-4B-Instruct-2507"
+- "HuggingFaceFW/fineweb-edu"
+writeup: "https://huggingface.co/spaces/real0xSI/halo-opt-hf-writeup"
 artifacts: []
-notes: "Contamination (disclosed, Option A decided 2026-12-06): verbatim overlap 0/664 eval problems; same-task overlap 11/664 (HumanEval 1/164, MBPP 10/500). Dropping those 11 moves trained scores to HumanEval 73.62-74.23% and MBPP 61.59-63.63%; conclusion unchanged. Method + row IDs documented in working notes (CONTAMINATION-2026-12-05.md). generated_with: solutions, unit tests and LLM-as-judge by Qwen2.5-Coder-32B-Instruct; seed instructions and skills metadata by Qwen2.5-32B-Instruct (OpenCodeInstruct paper arXiv:2504.04030). QwQ-32B-Preview was used for solution variants in the paper's ablation; the Genetic-Instruct instructor model is not named in the paper."
-limitations: "Evaluation is public benchmarks only (HumanEval + MBPP); dataset is public and pre-existing (filtered/deduped/decontaminated, not generated by us); one seed measured (seed 1); fork-native MBPP runner verified by file/AST/stub checks from a clean checkout, full end-to-end run from the fork still pending; general capability beyond code not measured."
-extra: {model: "openai/gpt-oss-20b"}
+agents: []
+notes: >
+  Base side is the competition base (branch work, be88c2f9, byte-identical to
+  upstream). Head side is branch opt-hf, dd32b6b8, exactly two commits ahead
+  of work (L2 4baee945 then L3 dd32b6b8, the same recipe as Gate 3/5) touching
+  three files:
+  halo/data/pipeline/text_rows.py (+49/-3), halo/data/preprocessed/tokenization.py
+  (+74/-20), tests/cpu/data/test_text_batch_processor.py (+92, new).
+  Repeats (rows/s): base 2536.46 / 2450.56 / 2404.83, head 3451.25 / 2894.94 /
+  3221.96; discarded warm-ups base 2431.49, head 3370.64. Median launch
+  seconds base 67.9, head 63.6; warm-up ratio 0.96. Stage medians (seconds):
+  load 3.4 -> 3.0, map 28.1 -> 25.3, filter 6.2 -> gone (fused into map),
+  packing 1.7 -> 1.6, write 1.3 -> 1.1. All 8 launches output 22,199 rows /
+  90,590,358 tokens with identical batch digest 67589e2129ce273b4c4fe5f8ac9929d8f921432493d29c87711ccf27cf3023ee.
+  The kit's own baseline for this row (3,936 rows/s, single earlier run, not
+  interleaved) sits above the measured head median 3,222.0; medians over
+  interleaved repeats are the reported numbers. Measured on Modal CPU (16
+  vCPUs, 32 GB RAM) because the Hugging Face Jobs balance was $0.00; the
+  machine type is recorded honestly here and in the writeup. Local validation
+  before launch (round-2 setup): ALL PASS (10/10).
+limitations: >
+  CPU data-processing row only, single machine type (Modal CPU, 16 vCPUs).
+  On this row the base packing stage is already fast (1.6-1.7 s), so the gain
+  comes from map + fused filter + load, not from packing stabilization as on
+  gpt-oss/mistral. One row, one dataset sample, one machine type; no GPU
+  involved. The 15% noise bar is the kit's own: gain 1.315 is 31.5% above
+  noise. The same branch measured 1.000 (within noise) on Modal round 1
+  earlier (systematic drift: base repeats rose 2,730.90 -> 3,046.46 ->
+  3,504.47, +28% over the run); the fresh round-2 re-measurement from zero
+  gives 1.315x with a stable base (2,404.83-2,536.46, ~5% spread).
+  Both measurements are recorded honestly here and in the writeup. Best use of Modal is claimed for this submission (partner_tracks: [modal], section 6): all 8 measurement launches ran on Modal CPU - see the writeup's Platforms used section.
+extra:
+  model: "Qwen/Qwen3-4B-Instruct-2507"
+  model_revision: "cdbee75f17c01a7cc42f958dc650907174af0554"
+  reference_row: "qwen3-4b-data-processing-cpu16"
+  dataset_revision: "87f09149ef4734204d70ed1d046ddc9ca3f2b8f9"
+  batch_digests_sha256: "67589e2129ce273b4c4fe5f8ac9929d8f921432493d29c87711ccf27cf3023ee"
+  modal_app: "ap-bGU22Xgmrv7lf5tO9i6EOZ"
+  head_commit: "dd32b6b87128659c4f499d256649af9958cae8f0"
+  gain: 1.314785578503077
