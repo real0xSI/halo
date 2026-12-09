@@ -18,6 +18,9 @@
 
 The `competition` branch of [Halo](https://github.com/whitecircle/halo) is where every Halo Competition participant starts. It is Halo 1.3.0 plus the `competition/` folder: the setup script, the submission manifest, a one-page description of your submission and `relaxed_repeats.py`, which measures a few rows with long launches at 2 repeats per side and previews any row at 1 or 2.
 
+Showcase (built with Lovable): https://inkling-speed-showcase.lovable.app
+Full writeup: https://huggingface.co/spaces/real0xSI/halo-opt-inkling-writeup
+
 The [Competition Terms](https://whitecircle.com/halo/competition/terms.md) are the rules that bind.
 
 ## Dates
