@@ -20,6 +20,8 @@ The `competition` branch of [Halo](https://github.com/whitecircle/halo) is where
 
 The [Competition Terms](https://whitecircle.com/halo/competition/terms.md) are the rules that bind.
 
+Best use of Meta Model API: Meta's muse-wonder-1.0 generated a 10-problem held-out eval set for this track (all 10 validated, reference solutions pass 5/5 hidden tests each) — see the [full writeup](https://huggingface.co/spaces/real0xSI/halo-opt-meta-writeup).
+
 ## Dates
 
 | When | What |
