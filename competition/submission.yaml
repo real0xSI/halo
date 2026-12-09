@@ -1,7 +1,7 @@
 ---
 schema: 1
 track: opt-gemma
-partner_tracks: [modal]
+partner_tracks: [modal, white-circle]
 title: "Skip the mask, fuse the filter: Gemma 4 26B data processing 1.30x faster on CPU"
 description: >
   The same L2 + L3 data-processing recipe proven on gpt-oss (Gate 3, 2.235x),
@@ -84,7 +84,7 @@ limitations: >
   involved. The 15% noise bar is the kit's own: gain 1.304 is 30.4% above
   noise. The same branch measured 1.000 (within noise) on Hugging Face Jobs
   earlier the same day; the Modal re-measurement from zero gives 1.304x.
-  Both measurements are recorded honestly here and in the writeup. Best use of Modal is claimed for this submission (partner_tracks: [modal], section 6): all 8 measurement launches ran on Modal CPU - see the writeup's Platforms used section.
+  Both measurements are recorded honestly here and in the writeup. Best use of Modal is claimed for this submission (partner_tracks: [modal, white-circle]; Modal section 6, White Circle section added): all 8 measurement launches ran on Modal CPU - see the writeup's Platforms used section.
 extra:
   model: "google/gemma-4-26B-A4B-it"
   model_revision: "4d7ae4984b7db7de8f8457170b3f1a419ee76d52"
