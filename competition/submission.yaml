@@ -1,7 +1,7 @@
 ---
 schema: 1
 track: opt-inkling
-partner_tracks: [modal]
+partner_tracks: [modal, lovable]
 title: "Skip the mask, fuse the filter: Inkling 2 Small data processing 1.67x faster on CPU"
 description: >
   The same L2 + L3 data-processing recipe proven on gpt-oss (Gate 3, 2.235x),
@@ -85,7 +85,7 @@ limitations: >
   involved. The 15% noise bar is the kit's own: gain 1.667 is 66.7% above
   noise. The same branch measured 1.000 (within noise) on Hugging Face Jobs
   earlier the same day; the Modal re-measurement from zero gives 1.667x.
-  Both measurements are recorded honestly here and in the writeup. Best use of Modal is claimed for this submission (partner_tracks: [modal], section 6): all 8 measurement launches ran on Modal CPU - see the writeup's Platforms used section.
+  Both measurements are recorded honestly here and in the writeup. Best use of Modal is claimed for this submission (partner_tracks: [modal, lovable]; Modal section 6, Lovable showcase section added): all 8 measurement launches ran on Modal CPU - see the writeup's Platforms used section.
 extra:
   model: "thinkingmachines/Inkling-2-Small"
   model_revision: "885d78bfca61a7e9a498e33cfa7ad35850533b8c"
@@ -95,3 +95,4 @@ extra:
   modal_app: "ap-72dkSvzXPLgCezz7c0GxNg"
   head_commit: "44557bd678c15ca3081c5f8cd1606e80581c9953"
   gain: 1.6671376665320954
+  lovable_showcase_url: "https://inkling-speed-showcase.lovable.app"
