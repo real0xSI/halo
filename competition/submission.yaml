@@ -1,7 +1,7 @@
 ---
 schema: 1
 track: opt-meta
-partner_tracks: [modal]
+partner_tracks: [modal, meta]
 title: "Skip the mask, fuse the filter: Muse Glimmer 30B data processing 1.40x faster on CPU"
 description: >
   The same L2 + L3 data-processing recipe proven on gpt-oss (Gate 3, 2.235x) and
@@ -78,7 +78,7 @@ limitations: >
   comes from map + fused filter + load, not from packing stabilization as on
   gpt-oss/mistral. One row, one dataset sample, one machine type; no GPU
   involved. The 15% noise bar is the kit's own: gain 1.402 is 40.2% above
-  noise. Best use of Modal is claimed for this submission (partner_tracks: [modal], section 6): all 8 measurement launches ran on Modal CPU - see the writeup's Platforms used section.
+  noise. Best use of Modal is claimed for this submission (partner_tracks: [modal], section 6): all 8 measurement launches ran on Modal CPU - see the writeup's Platforms used section. Best use of Meta Model API is claimed for this submission (partner_tracks: [modal, meta], section 6): muse-wonder-1.0 generated a 10-problem held-out eval set, all 10 validated with reference solutions passing 5/5 hidden tests each - see the writeup's Best use of Meta Model API section.
 extra:
   model: "meta-models/Muse-Glimmer-30B"
   model_revision: "1297fd7dfeac4598948a5d15886968435c81c2b7"
