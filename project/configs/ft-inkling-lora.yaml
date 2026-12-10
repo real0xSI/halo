@@ -1,0 +1,54 @@
+# FULL RUN — ft-inkling Inkling-2-Mini LoRA, adapted from
+# examples/sft/inkling2/inkling2-mini-1gpu-lora.yaml (base_commit 70cd62be).
+# max_length 8192 -> 4096: shipped 8192 OOMs on H100 (81.5-91.5 GiB > 78.5 usable).
+# Dataset: real0xSI/opencodeinstruct-sft (same as ft-gpt-oss / ft-hf / ft-meta / ft-nemotron), ratio 0.02.
+# Run 2026-12-10 06:23-09:32 EST on Brev H100 (halo-ft-hf): 375/375 steps,
+# train_loss 0.1450 (first 0.3776 -> last 0.1396), gen_ok=True (2/2).
+# Launch (inside the Halo container):
+#   halo launch sft project/configs/ft-inkling-lora.yaml
+# NOTE: output_dir below is the portable path; the run used
+# /home/ubuntu/halo-run-ft-inkling/fullrun-out on the Brev instance.
+# NOTE: attn_implementation is NOT set (model default = inkling2_relative_flex).
+# NOTE: gen check must load via the config `architectures` class
+# (Inkling2LoopForConditionalGeneration) — AutoModelForCausalLM rejects
+# Inkling2LoopConfig with ValueError.
+model_name_or_path: thinkingmachines/Inkling-2-Mini
+moe_balancing: none
+dataset:
+- real0xSI/opencodeinstruct-sft@train
+dataset_ratio: 0.02
+test_size: 0.01
+conversation_field: messages
+assistant_message_template: "<|message_model|>"
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear'
+use_liger_kernel: false
+packing: true
+max_length: 4096
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 16
+max_steps: 375
+num_train_epochs: 1.0
+output_dir: ./fullrun-out
+overwrite_output_dir: true
+eval_strategy: "no"
+save_steps: 50
+save_total_limit: 3
+save_only_model: false
+logging_steps: 5
+logging_first_step: true
+report_to: none
+remove_unused_columns: false
+dataloader_num_workers: 2
+dataset_num_proc: 2
+pad_token: "<|endoftext|>"
