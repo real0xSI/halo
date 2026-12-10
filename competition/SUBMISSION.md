@@ -6,7 +6,7 @@
 - Model: openai/gpt-oss-20b
 - Category (optimization tracks): data-processing
 - Reference row (optimization tracks): gpt-oss-20b-data-processing-cpu16
-- Best-use tracks: none
+- Best-use tracks: firecrawl
 - Team lead: @real0xSI
 - Branch of the public fork that holds the final code: opt-cpu
 - Base commit: 70cd62be9e925056afac9b8fa005bb72573079f8 (upstream competition tip; ancestor of branch `work` be88c2f9 and of this branch)
