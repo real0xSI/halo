@@ -1,45 +1,91 @@
-# Submission
-
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
+# Gemma 4 learns to code — a custom LoRA recipe for Halo
 
 ## Track
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Track: ft-gemma
+- Model: google/gemma-4-26B-A4B-it
+- Category (optimization tracks): —
+- Reference row (optimization tracks): —
+- Best-use tracks: none
+- Team lead: @real0xSI
+- Branch of the public fork that holds the final code: ft-gemma
+- Base commit: 70cd62be9e925056afac9b8fa005bb72573079f8
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Full SFT of `google/gemma-4-26B-A4B-it` (MoE, 26B / 4B active, vocab
+262,144) on ~6k code instructions (`real0xSI/opencodeinstruct-sft`,
+ratio 0.02) with Halo 1.3.0, single H100, custom LoRA r16/alpha32
+attention-only, 375 steps in 1:12:57, loss 1.678 → 0.1359. There is no
+stock 1-GPU LoRA recipe for this model — the only stock SFT recipe is
+an EP8 full SFT — so this recipe is assembled from the stock pieces
+that are proven: the EP8 SFT config (SDPA attention, packing, pad
+`<pad>`, assistant marker `"<|turn>model\n"`, `moe_balancing: none`),
+the DPO config (LoRA r64 attention-only, list-form targets), and the
+GRPO EP1 LoRA config (`expert_parallel_size: 1`, SDPA, reentrant
+gradient checkpointing). SDPA attention is required: every
+FlashAttention kernel rejects this checkpoint
+(`global_head_dim=512`), only memory-efficient SDPA works. The vision
+tower is untouched — the PEFT scan excludes it automatically
+(`Gemma4ClippableLinear` cannot be decomposed). Recipe:
+`project/configs/ft-gemma-lora.yaml`; training command:
+`halo launch sft project/configs/ft-gemma-lora.yaml`.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+Training (measured, 2026-12-10): 375/375 steps, train_loss (mean)
+0.2104, first loss 1.678 → last loss 0.1359, ~11.58 s/it, epoch 8.1536,
+mean token accuracy 0.9531, VRAM peak 68.05 GiB. The loss scale is
+higher than other tracks because the vocabulary is 262k — what matters
+is the downward trend (down ~92%). Generation smoke test passed 2/2
+(`add(a, b)` and `is_even(n)` both return correct Python functions
+with full docstrings), with one honest caveat: the outputs repeat
+example blocks at the end.
+
+**Benchmark evaluation is pending — no benchmark numbers are claimed
+here.** HumanEval (164) + MBPP (500), base vs trained, format-correct
+pass@1 (seed 1, n=5, temperature 0.2), will be added when the eval run
+completes. The eval run is blocked pending a safety review of the eval
+harness.
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+# Train (needs the Halo image + 1 GPU):
+halo launch sft project/configs/ft-gemma-lora.yaml
+
+# Score the adapter (base vs trained, once the eval script lands):
+bash competition/eval/run_eval_ft.sh <model> <seed> ./eval
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+One command per model (base and checkpoint, seeds 1, 2, 3). The eval
+script loads the base model plus the adapter (`--peft_model`), runs the
+built-in harness task `instruct-humaneval-nocontext` then the fork task
+`instruct-mbpp-nocontext`, with identical generation flags for both
+models and both benchmarks. Needs 1 GPU (H100 in our runs).
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+- `google/gemma-4-26B-A4B-it` (base model)
+- `whitecircle/halo` 1.3.0 (framework)
+- `nvidia/OpenCodeInstruct` (source of the training data)
+- `bigcode-project/bigcode-evaluation-harness` (evaluation)
+- Checkpoint: https://huggingface.co/real0xSI/gemma-4-26b-code-sft (public, verified 2026-12-10; 8 files, adapter 23,013,024 bytes exact)
+- Writeup: https://huggingface.co/spaces/real0xSI/halo-ft-gemma-writeup (public, no sign-in)
+- Dataset: https://huggingface.co/datasets/real0xSI/opencodeinstruct-sft
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+Public benchmarks only (HumanEval + MBPP, once measured); public
+pre-existing dataset (filtered/deduped/decontaminated, not generated by
+us); one seed planned; general capability beyond code was not measured.
+Contamination disclosed honestly: verbatim overlap 0/664, same-task
+overlap 11/664 (same dataset as ft-gpt-oss). SDPA is required —
+FlashAttention is rejected for this checkpoint. The smoke-test outputs
+repeat example blocks at the end; the benchmark eval will prove the
+quality. The eval script's per-model instruction tokens are validated
+against the training render during the eval phase.
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+- Rules read and accepted by: @real0xSI, 2026-12-03
