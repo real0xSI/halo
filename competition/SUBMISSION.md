@@ -55,7 +55,7 @@ Measured on Modal CPU (16 vCPUs, 32 GB RAM) — the Hugging Face Jobs balance wa
 - CPU data-processing row only, single machine type (Modal CPU, 16 vCPUs).
 - One row, one dataset sample, one machine type; no GPU involved.
 - The kit's own baseline for this row (4,298 rows/s, single earlier run, not interleaved) sits above the measured base median 2,867.1; medians over interleaved repeats are the reported numbers.
-- No best-use track is claimed for this submission.
+- Best use of Modal is claimed for this submission (partner_tracks: [modal], section 6).
 
 ## Acknowledgment
 
