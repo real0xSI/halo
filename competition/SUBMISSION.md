@@ -6,7 +6,7 @@
 - Model: mistralai/Mistral-Small-4-119B-2603
 - Category (optimization tracks): data-processing
 - Reference row (optimization tracks): mistral-small-4-data-processing-cpu16
-- Best-use tracks: none
+- Best-use tracks: nebius
 - Team lead: @real0xSI
 - Branch of the public fork that holds the final code: opt-mistral
 - Base commit: 70cd62be9e925056afac9b8fa005bb72573079f8 (upstream competition tip; ancestor of branch `work` be88c2f9 and of this branch)
