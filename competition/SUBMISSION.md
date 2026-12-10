@@ -6,7 +6,7 @@
 - Model: real0xSI/gpt-oss-20b-code-sft
 - Category (optimization tracks): —
 - Reference row (optimization tracks): —
-- Best-use tracks: none
+- Best-use tracks: openrouter
 - Team lead: @real0xSI
 - Branch of the public fork that holds the final code: work
 - Base commit: 70cd62be9e925056afac9b8fa005bb72573079f8 (upstream tip, merged 2026-12-06, merge commit 5e4b2727)
