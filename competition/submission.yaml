@@ -58,7 +58,7 @@ finetune:
 
 partner:
   used: "Nebius Token Factory - independent LLM-as-judge verification: openai/gpt-oss-120b judged 10 code candidates (5 HumanEval-style problems x correct/buggy pair) blind against hidden tests, 2026-12-08, 11 chat completions / 5,569 tokens via api.tokenfactory.nebius.com/v1; judge right 10/10 (correct 5x 10/10 PASS, buggy 5x FAIL). Full prompts, scores and raw API responses in the best-use evidence file. Custom-weight deploy (Custom Weights Hub + Dedicated Endpoints) deliberately parked: paid GPU capacity, free-only rule."
-  url: ""
+  url: "https://huggingface.co/spaces/real0xSI/halo-opt-mistral-writeup"
   video: ""
 
 final_review: false
