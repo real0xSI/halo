@@ -1,0 +1,56 @@
+# FULL RUN — ft-hf Qwen3-4B LoRA, adapted from
+# examples/sft/qwen3/qwen3-4b-ultrachat-lora.yaml (base_commit 70cd62be).
+# Dataset: real0xSI/opencodeinstruct-sft (same as ft-gpt-oss), ratio 0.05.
+# Run 2026-12-10 00:39-02:04 EST on Brev H100 (halo-ft-hf): 1000/1000 steps,
+# train_loss 0.1699 (first 0.8925 -> last 0.1132), gen_ok=True (2/2).
+# Launch (inside the Halo container):
+#   halo launch sft project/configs/ft-hf-qwen3-lora.yaml
+# NOTE: output_dir below is the portable path; the run used
+# /home/ubuntu/halo-run/fullrun-out on the Brev instance.
+# NOTE: lora_dropout is not set in this file — Halo's default (0.05) applied,
+# confirmed by the trained adapter_config.json (lora_dropout 0.05).
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+dataset:
+- real0xSI/opencodeinstruct-sft@train
+dataset_ratio: 0.05
+test_size: 0.01
+conversation_field: messages
+# Halo's own Qwen3 example declares the marker "<|im_start|>assistant" +
+# newline; without it sft.py raises ValueError (train_on_completions_only
+# needs the marker).
+assistant_message_template: "<|im_start|>assistant\n"
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules:
+- q_proj
+- k_proj
+- v_proj
+- o_proj
+- gate_proj
+- up_proj
+- down_proj
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 32
+max_length: 4096
+packing: false
+attn_implementation: sdpa
+max_steps: 1000
+num_train_epochs: 1.0
+output_dir: ./fullrun-out
+overwrite_output_dir: true
+eval_strategy: "no"
+save_steps: 50
+save_total_limit: 3
+save_only_model: false
+logging_steps: 5
+report_to: none
+dataloader_num_workers: 2
+dataset_num_proc: 2
