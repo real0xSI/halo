@@ -1,0 +1,53 @@
+# FULL RUN — ft-meta Muse-Glimmer-30B LoRA, adapted from
+# examples/sft/muse_glimmer/muse-glimmer-30b-ultrachat-lora.yaml (base_commit 70cd62be).
+# Dataset: real0xSI/opencodeinstruct-sft (same as ft-gpt-oss / ft-hf), ratio 0.02.
+# Run 2026-12-10 02:31-03:22 EST on Brev H100 (halo-ft-hf): 375/375 steps,
+# train_loss 0.1574 (first 0.5438 -> last 0.11), gen_ok=True (2/2).
+# Launch (inside the Halo container):
+#   halo launch sft project/configs/ft-meta-glimmer-lora.yaml
+# NOTE: output_dir below is the portable path; the run used
+# /home/ubuntu/halo-run-ft-meta/fullrun-out on the Brev instance.
+# NOTE: lora_dropout is not set in this file — Halo's default (0.05) applied,
+# confirmed by the trained adapter_config.json (lora_dropout 0.05).
+# NOTE: LoRA targets ONLY the language model (vision tower + projector not
+# adapted); attention self_attn.gate_proj also not targeted — per stock recipe.
+model_name_or_path: meta-models/Muse-Glimmer-30B
+model_revision: 1297fd7dfeac4598948a5d15886968435c81c2b7
+use_liger_kernel: false
+dataset:
+- real0xSI/opencodeinstruct-sft@train
+dataset_ratio: 0.02
+test_size: 0.01
+conversation_field: messages
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true
+assistant_message_template: "<|start|>assistant"
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 32
+max_length: 4096
+packing: false
+attn_implementation: sdpa
+max_steps: 375
+num_train_epochs: 1.0
+output_dir: ./fullrun-out
+overwrite_output_dir: true
+eval_strategy: "no"
+save_steps: 50
+save_total_limit: 3
+save_only_model: false
+logging_steps: 5
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 2
+dataset_num_proc: 2
