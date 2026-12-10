@@ -1,12 +1,15 @@
 # Halo Competition submission: competition/submission.yaml. Track ft-meta.
 # Training DONE 2026-12-10 (375/375 steps, train_loss 0.1574, gen_ok=True);
 # adapter public on the Hub, writeup Space live.
-# EVAL PENDING (2026-12-10): HumanEval + MBPP base-vs-trained has not run yet —
-# the eval run is blocked pending a safety review of the eval harness
-# (execution-risk flag on bigcode-evaluation-harness). result.baseline/value
-# are null until the eval phase fills them; the eval script
-# competition/eval/run_eval_ft.sh is committed with the eval phase, after its
-# per-model instruction tokens are validated against the training render.
+# EVAL PARTIAL (2026-12-10, trained-only): MBPP 63.00% VALID (0.63, pass@1,
+# seed 1, n=5, temp 0.2, generations post strip-bug fix, inspected complete).
+# HumanEval is INVALID: its generations were produced BEFORE the harness
+# strip bug was found (bigcode_eval/utils.py stripped 201 chars off every
+# generation) — 654/820 samples are a single '\n', score 0.0 is an artifact
+# of corrupted generations, NOT a model measurement. result.value stays null:
+# no valid HumanEval measurement exists. An HE re-run (~21 min ≈ $1.90) is
+# needed for a valid number — PARKED, no budget left. Base eval SKIPPED —
+# budget (Brev balance $33; eval ran ~104 min ≈ $9.43).
 # final_review stays false until Principal orders the flip, after research +
 # audit of the finished numbers.
 
@@ -18,7 +21,7 @@ partner_tracks: []
 
 title: "SFT Muse Glimmer 30B for code — LoRA on 6k instructions"
 
-description: "Full SFT of meta-models/Muse-Glimmer-30B on ~6k code instructions with Halo 1.3.0: single H100, LoRA r64/alpha128, 375 steps in 50:00, loss 0.5438 to 0.11. The multimodal-model end of the Halo fine-tuning range — same dataset and code-instruction format as the 20B gpt-oss track, but a 30B vision-language model, one GPU, and a LoRA adapter that touches only the language model. Benchmark evaluation (HumanEval + MBPP, base vs trained) is pending; no benchmark numbers are claimed yet."
+description: "Full SFT of meta-models/Muse-Glimmer-30B on ~6k code instructions with Halo 1.3.0: single H100, LoRA r64/alpha128, 375 steps in 50:00, loss 0.5438 to 0.11. The multimodal-model end of the Halo fine-tuning range — same dataset and code-instruction format as the 20B gpt-oss track, but a 30B vision-language model, one GPU, and a LoRA adapter that touches only the language model. Benchmark evaluation (trained-only, measured 2026-12-10): MBPP 63.00% (valid); HumanEval has NO valid number — its generations were corrupted by a harness strip bug fixed after the run (score 0.0 is an artifact, not a measurement); an HE re-run is needed and is parked on budget. Base eval skipped — budget."
 
 base_commit: "70cd62be9e925056afac9b8fa005bb72573079f8"
 
@@ -27,7 +30,7 @@ run:
   config: ""
   gpus: 1
   hardware: "H100"
-  minutes: null
+  minutes: 104
 
 result:
   metric: "pass@1"
@@ -36,10 +39,10 @@ result:
   value: null
   repeats: 1
   seed: 1
-  conditions: "format-correct Muse Glimmer reasoning-effort instruction tokens, empty prefix; temperature 0.2, top_p 0.95, top_k 0, n_samples 5, batch_size 5, max_length_generation 512, bf16; generation-only on GPU, scoring offline from saved generations with --n_samples 5"
+  conditions: "format-correct Muse Glimmer reasoning-effort instruction tokens (validated against the training render: 201-char system prefix '<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant...', user '<|start|>user<|message|>', end '<|eot|>', assistant '<|start|>assistant'); temperature 0.2, top_p 0.95, top_k 0, n_samples 5, batch_size 5, max_length_generation 512, bf16; adapter evaluated via --peft_model, model loaded with AutoModelForImageTextToText (transformers maps no causal-LM class for MuseGlimmer); generation on GPU, scoring offline from saved generations with --n_samples 5; MBPP generations are post strip-bug fix and valid; HumanEval generations are pre-fix and INVALID (see notes); base eval skipped — budget"
   points:
-    - {label: "HumanEval (164)", baseline: null, value: null}
-    - {label: "MBPP (500)", baseline: null, value: null}
+    - {label: "HumanEval (164) — INVALID, corrupted generations (strip bug), re-run needed", baseline: null, value: null}
+    - {label: "MBPP (500)", baseline: null, value: 63.00}
 
 optimization:
   category: ""
@@ -72,6 +75,6 @@ builds_on: ["meta-models/Muse-Glimmer-30B", "whitecircle/halo 1.3.0", "nvidia/Op
 writeup: "https://huggingface.co/spaces/real0xSI/halo-ft-meta-writeup"
 artifacts: []
 agents: []
-notes: "EVAL PENDING: result.baseline/value are null — HumanEval + MBPP base-vs-trained has not run yet (eval harness safety review pending). The eval script competition/eval/run_eval_ft.sh and its per-model instruction tokens are committed with the eval phase, validated against the training render first. Training numbers are measured: 375/375 steps, train_loss 0.1574, loss 0.5438 to 0.11, gen smoke test 2/2. Generation caveat (honest): the smoke-test generations repeat ('assistant to=user' + the same function again inside 256 tokens) — the FIRST completion is correct, but generation does not stop cleanly at end of turn (eos handling on Glimmer); HumanEval/MBPP is what proves real quality. Contamination (same dataset as ft-gpt-oss): verbatim overlap 0/664, same-task overlap 11/664. SDPA + packing OFF (no FlashAttention in the training image — no nvcc). No partner-track claim on this track."
-limitations: "Evaluation is public benchmarks only (HumanEval + MBPP, once measured); dataset is public and pre-existing (filtered/deduped/decontaminated, not generated by us); one seed planned (seed 1), the judges rerun 3 seeds; general capability beyond code not measured. SDPA + packing off costs throughput vs the stock recipe. Generation does not stop cleanly at end of turn in the smoke test (repeats after the first correct completion) — eval pending is what settles whether that matters for benchmark scores."
+notes: "EVAL PARTIAL (trained-only, 2026-12-10): MBPP 63.00% (0.63), pass@1, seed 1, n=5, temp 0.2, format-correct — VALID, from post-fix generations (500 entries, median 406 chars, 2199/2496 samples start with 'def ', inspected complete). HumanEval has NO valid number: its generations were produced 18:19–18:51 UTC BEFORE the harness strip bug was found (bigcode_eval/utils.py unconditionally stripped len(prefix)=201 chars off every generation) — 654/820 samples are a single newline, 80 are just an import line, median length 1 char; the scored 0.0 is an artifact of corrupted generations, not a model measurement, so result.value stays null and no HumanEval number is claimed. An HE re-run (~21 min ≈ $1.90, delete the old generations file first so the script regenerates instead of reusing it) is needed for a valid number — PARKED, no budget left (Brev balance ≈ $5 at eval end). Eval GPU time for this track ≈ 104 min (≈ $9.43): first launch 40 min (HE generation + MBPP killed 18:59 before its ~71 min generation to avoid burning ~$6.44 on a 0% MBPP) + MBPP retry 64 min (22:10:56–23:14:35 UTC, 53:53 generation at 6.47 s/it). MBPP score reproduces exactly from the saved generations on the VM. Base eval skipped — budget; result.baseline stays null and no base-vs-trained delta is claimed. Training numbers are measured: 375/375 steps, train_loss 0.1574, loss 0.5438 to 0.11, gen smoke test 2/2. Generation caveat (honest): the smoke-test generations repeat ('assistant to=user' + the same function again inside 256 tokens) — the FIRST completion is correct, but generation does not stop cleanly at end of turn (eos handling on Glimmer); the valid MBPP 63.00% is what proves real quality on that benchmark. Contamination (same dataset as ft-gpt-oss): verbatim overlap 0/664, same-task overlap 11/664. SDPA + packing OFF (no FlashAttention in the training image — no nvcc). No partner-track claim on this track."
+limitations: "Evaluation is public benchmarks only (HumanEval + MBPP, trained-only; MBPP 63.00% measured 2026-12-10, HumanEval INVALID pending a re-run, base eval skipped — budget, so no base-vs-trained delta); dataset is public and pre-existing (filtered/deduped/decontaminated, not generated by us); one seed (seed 1), the judges rerun 3 seeds; general capability beyond code not measured. SDPA + packing off costs throughput vs the stock recipe. Generation does not stop cleanly at end of turn in the smoke test (repeats after the first correct completion) — the valid MBPP score settles it for that benchmark; HumanEval is still open until the re-run."
 extra: {model: "meta-models/Muse-Glimmer-30B"}
