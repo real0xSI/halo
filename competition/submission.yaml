@@ -40,14 +40,20 @@ optimization:
   category: "data-processing"
   dataset: "HuggingFaceFW/fineweb-edu"
   subset: "sample-10BT"
+  dataset_reason: ""
   post: ""
 finetune:
-  config: ""
-  data: ""
-  hyperparameters: {}
-  eval: ""
+  checkpoint: ""
+  recipe: ""
+  command: ""
+  dataset: ""
+  dataset_code: ""
+  generated_with: []
+  eval_command: ""
+  eval_data: ""
+  post: ""
 partner:
-  used: "Modal - all 8 measurement launches (warm-base, warm-head, 3 base + 3 head repeats) ran on Modal CPU containers (16 vCPUs, 32 GB RAM) in workspace real0xsi, paid from the $200 Modal grant credit, no card. The Hugging Face Jobs balance was $0.00, so Modal was the only measurement platform available; the machine type is recorded honestly in the manifest and writeup."
+  used: "Modal - all 8 measurement launches (warm-base, warm-head, 3 base + 3 head repeats) ran on Modal CPU containers (16 vCPUs, 32 GB RAM) in workspace real0xsi, paid from the $200 Modal grant credit, no card. The Hugging Face Jobs balance was $0.00, so Modal was the only measurement platform available; the machine type is recorded honestly in the manifest and writeup. Lovable - the Inkling speed showcase (https://inkling-speed-showcase.lovable.app) presenting this submission's 1.667x result - see the writeup's Best use of Lovable section."
   url: "https://huggingface.co/spaces/real0xSI/halo-opt-inkling-writeup"
   video: ""
 final_review: false
@@ -94,5 +100,5 @@ extra:
   batch_digests_sha256: "2876d98e55328484cd9777fbfa6d312017c6d5415e7bc39a44509c4afdd28d01"
   modal_app: "ap-72dkSvzXPLgCezz7c0GxNg"
   head_commit: "44557bd678c15ca3081c5f8cd1606e80581c9953"
-  gain: 1.6671376665320954
+  gain: "1.6671376665320954"
   lovable_showcase_url: "https://inkling-speed-showcase.lovable.app"
