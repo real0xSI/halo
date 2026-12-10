@@ -1,7 +1,7 @@
 ---
 schema: 1
 track: opt-meta
-partner_tracks: [modal, meta]
+partner_tracks: [modal]
 title: "Skip the mask, fuse the filter: Muse Glimmer 30B data processing 1.40x faster on CPU"
 description: >
   The same L2 + L3 data-processing recipe proven on gpt-oss (Gate 3, 2.235x) and
@@ -35,12 +35,18 @@ optimization:
   category: "data-processing"
   dataset: "HuggingFaceFW/fineweb-edu"
   subset: "sample-10BT"
+  dataset_reason: ""
   post: ""
 finetune:
-  config: ""
-  data: ""
-  hyperparameters: {}
-  eval: ""
+  checkpoint: ""
+  recipe: ""
+  command: ""
+  dataset: ""
+  dataset_code: ""
+  generated_with: []
+  eval_command: ""
+  eval_data: ""
+  post: ""
 partner:
   used: "Modal - all 8 measurement launches (warm-base, warm-head, 3 base + 3 head repeats) ran on Modal CPU containers (16 vCPUs, 32 GB RAM) in workspace real0xsi, paid from the $200 Modal grant credit, no card. The Hugging Face Jobs balance was $0.00, so Modal was the only measurement platform available; the machine type is recorded honestly in the manifest and writeup."
   url: "https://huggingface.co/spaces/real0xSI/halo-opt-meta-writeup"
@@ -78,7 +84,7 @@ limitations: >
   comes from map + fused filter + load, not from packing stabilization as on
   gpt-oss/mistral. One row, one dataset sample, one machine type; no GPU
   involved. The 15% noise bar is the kit's own: gain 1.402 is 40.2% above
-  noise. Best use of Modal is claimed for this submission (partner_tracks: [modal], section 6): all 8 measurement launches ran on Modal CPU - see the writeup's Platforms used section. Best use of Meta Model API is claimed for this submission (partner_tracks: [modal, meta], section 6): muse-wonder-1.0 generated a 10-problem held-out eval set, all 10 validated with reference solutions passing 5/5 hidden tests each - see the writeup's Best use of Meta Model API section.
+  noise. Best use of Modal is claimed for this submission (partner_tracks: [modal], section 6): all 8 measurement launches ran on Modal CPU - see the writeup's Platforms used section. Meta Model API was used only as an evaluation tool (not a best-use track): muse-wonder-1.0 generated a 10-problem held-out eval set, all 10 validated with reference solutions passing 5/5 hidden tests each - see the writeup's Best use of Meta Model API section.
 extra:
   model: "meta-models/Muse-Glimmer-30B"
   model_revision: "1297fd7dfeac4598948a5d15886968435c81c2b7"
@@ -87,4 +93,4 @@ extra:
   batch_digests_sha256: "4fbb7debba25ae51c0c5d9f2b4941abe477cfd6fdad78e35920e55b300e569d2"
   modal_app: "ap-L522p5yXaelt0AWh8mQHpv"
   head_commit: "c0fcfb43dff9901e3b383dd2718102f6a82e39b1"
-  gain: 1.4020017686309187
+  gain: "1.4020017686309187"
