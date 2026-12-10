@@ -39,14 +39,20 @@ optimization:
   category: "data-processing"
   dataset: "HuggingFaceFW/fineweb-edu"
   subset: "sample-10BT"
+  dataset_reason: ""
   post: ""
 finetune:
-  config: ""
-  data: ""
-  hyperparameters: {}
-  eval: ""
+  checkpoint: ""
+  recipe: ""
+  command: ""
+  dataset: ""
+  dataset_code: ""
+  generated_with: []
+  eval_command: ""
+  eval_data: ""
+  post: ""
 partner:
-  used: "Modal - all 8 measurement launches (warm-base, warm-head, 3 base + 3 head repeats) ran on Modal CPU containers (16 vCPUs, 32 GB RAM) in workspace real0xsi, paid from the $200 Modal grant credit, no card. The Hugging Face Jobs balance was $0.00, so Modal was the only measurement platform available; the machine type is recorded honestly in the manifest and writeup."
+  used: "Modal - all 8 measurement launches (warm-base, warm-head, 3 base + 3 head repeats) ran on Modal CPU containers (16 vCPUs, 32 GB RAM) in workspace real0xsi, paid from the $200 Modal grant credit, no card. The Hugging Face Jobs balance was $0.00, so Modal was the only measurement platform available; the machine type is recorded honestly in the manifest and writeup. White Circle - trajectory scoring of the Gate 6 run logs via the White Circle API (condition opt-gemma-scoring, 15/15 verdicts correct, $0 cost); content-safety scoring of the run trajectory, not GRPO reward scoring - see the writeup's Platforms used section."
   url: "https://huggingface.co/spaces/real0xSI/halo-opt-gemma-writeup"
   video: ""
 final_review: false
@@ -93,4 +99,4 @@ extra:
   batch_digests_sha256: "909344254774501d91573536a06a43a582ce095db1e918a077a9af6fe4166b25"
   modal_app: "ap-I6xhfYD5HVqpcxVVceb4E6"
   head_commit: "e9f6b450defae5a3793ea5f367303a137aa1406a"
-  gain: 1.3042622389592604
+  gain: "1.3042622389592604"
