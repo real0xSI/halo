@@ -42,12 +42,18 @@ optimization:
   category: "data-processing"
   dataset: "HuggingFaceFW/fineweb-edu"
   subset: "sample-10BT"
+  dataset_reason: ""
   post: ""
 finetune:
-  config: ""
-  data: ""
-  hyperparameters: {}
-  eval: ""
+  checkpoint: ""
+  recipe: ""
+  command: ""
+  dataset: ""
+  dataset_code: ""
+  generated_with: []
+  eval_command: ""
+  eval_data: ""
+  post: ""
 partner:
   used: "Modal - all 8 measurement launches (warm-base, warm-head, 3 base + 3 head repeats) ran on Modal CPU containers (16 vCPUs, 32 GB RAM) in workspace real0xsi, paid from the $200 Modal grant credit, no card. The Hugging Face Jobs balance was $0.00, so Modal was the only measurement platform available; the machine type is recorded honestly in the manifest and writeup."
   url: "https://huggingface.co/spaces/real0xSI/halo-opt-hf-writeup"
@@ -99,4 +105,4 @@ extra:
   batch_digests_sha256: "67589e2129ce273b4c4fe5f8ac9929d8f921432493d29c87711ccf27cf3023ee"
   modal_app: "ap-bGU22Xgmrv7lf5tO9i6EOZ"
   head_commit: "dd32b6b87128659c4f499d256649af9958cae8f0"
-  gain: 1.314785578503077
+  gain: "1.314785578503077"
