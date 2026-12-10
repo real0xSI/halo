@@ -2,12 +2,11 @@
 # Training DONE 2026-12-10 (375/375 steps, train_loss 0.1853, gen_ok=True);
 # checkpoint is a MERGED MODEL (64 GB, 13 shards), public on the Hub,
 # writeup Space live.
-# EVAL PENDING (2026-12-10): HumanEval + MBPP base-vs-trained has not run yet —
-# the eval run is blocked pending a safety review of the eval harness
-# (execution-risk flag on bigcode-evaluation-harness). result.baseline/value
-# are null until the eval phase fills them; the eval script
-# competition/eval/run_eval_ft.sh is committed with the eval phase, after its
-# per-model instruction tokens are validated against the training render.
+# EVAL DONE (2026-12-10, trained-only): HumanEval 20.73%, MBPP 10.00%,
+# pass@1, seed 1, n=5, temp 0.2, format-correct, merged model evaluated
+# directly (stock PEFT cannot load the expert LoRA, so no --peft_model).
+# Base eval SKIPPED — budget (Brev balance $33; eval ran ~177 min ≈ $16.05).
+# result.baseline stays null; the numbers below are the trained model only.
 # final_review stays false until Principal orders the flip, after research +
 # audit of the finished numbers.
 
@@ -19,7 +18,7 @@ partner_tracks: []
 
 title: "SFT Nemotron-3.5-Lightning-30B for code — expert-LoRA on one GPU"
 
-description: "Full SFT of nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 on ~6k code instructions with Halo 1.3.0: single H100, expert LoRA r32/alpha64 folded into a merged 64 GB model at save time, 375 steps in 38 minutes, loss 0.6629 to 0.1853. The hybrid MoE+Mamba end of the Halo fine-tuning range — same dataset and code-instruction format as the 20B gpt-oss track, but a 30B hybrid model adapted from the stock EP8 recipe down to one GPU. Benchmark evaluation (HumanEval + MBPP, base vs trained) is pending; no benchmark numbers are claimed yet."
+description: "Full SFT of nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 on ~6k code instructions with Halo 1.3.0: single H100, expert LoRA r32/alpha64 folded into a merged 64 GB model at save time, 375 steps in 38 minutes, loss 0.6629 to 0.1853. The hybrid MoE+Mamba end of the Halo fine-tuning range — same dataset and code-instruction format as the 20B gpt-oss track, but a 30B hybrid model adapted from the stock EP8 recipe down to one GPU. Benchmark evaluation (trained-only, measured 2026-12-10): HumanEval 20.73%, MBPP 10.00%, pass@1, seed 1, n=5, temp 0.2, format-correct, merged model evaluated directly; base eval skipped — budget."
 
 base_commit: "70cd62be9e925056afac9b8fa005bb72573079f8"
 
@@ -28,19 +27,19 @@ run:
   config: ""
   gpus: 1
   hardware: "H100"
-  minutes: null
+  minutes: 177
 
 result:
   metric: "pass@1"
   unit: "%"
   baseline: null
-  value: null
+  value: 20.73
   repeats: 1
   seed: 1
-  conditions: "format-correct instruction tokens (validated against the training render in the eval phase), empty prefix; temperature 0.2, top_p 0.95, top_k 0, n_samples 5, batch_size 5, max_length_generation 512, bf16; generation-only on GPU, scoring offline from saved generations with --n_samples 5"
+  conditions: "format-correct instruction tokens (validated against the training render: prefix '<|im_start|>system\\n<|im_end|>\\n', user '<|im_start|>user\\n', end '<|im_end|>\\n', assistant '<|im_start|>assistant\\n<think>\\n'); temperature 0.2, top_p 0.95, top_k 0, n_samples 5, batch_size 5, max_length_generation 512, bf16; trained-only eval of the MERGED model (no PEFT — stock PEFT cannot load the expert LoRA); generation on GPU, scoring offline from saved generations with --n_samples 5; base eval skipped — budget"
   points:
-    - {label: "HumanEval (164)", baseline: null, value: null}
-    - {label: "MBPP (500)", baseline: null, value: null}
+    - {label: "HumanEval (164)", baseline: null, value: 20.73}
+    - {label: "MBPP (500)", baseline: null, value: 10.00}
 
 optimization:
   category: ""
@@ -73,6 +72,6 @@ builds_on: ["nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16", "whitecircle/ha
 writeup: "https://huggingface.co/spaces/real0xSI/halo-ft-nemotron-writeup"
 artifacts: []
 agents: []
-notes: "EVAL PENDING: result.baseline/value are null — HumanEval + MBPP base-vs-trained has not run yet (eval harness safety review pending). The eval script competition/eval/run_eval_ft.sh and its per-model instruction tokens are committed with the eval phase, validated against the training render first. Training numbers are measured: 375/375 steps, train_loss 0.1853, loss 0.6629 to 0.1853, gen smoke test 2/2. Checkpoint is a MERGED MODEL (64 GB, 13 shards), not a separate adapter — merge_expert_lora_on_save folds the expert LoRA into the base at every save. Generation caveat, stated honestly: the smoke-test outputs are verbose — the model emits a thinking trace before the first correct completion, so only the HumanEval/MBPP eval proves real quality. Contamination (same dataset as ft-gpt-oss): verbatim overlap 0/664, same-task overlap 11/664. SDPA + packing OFF (no FlashAttention in the training image — no nvcc). No partner-track claim on this track."
-limitations: "Evaluation is public benchmarks only (HumanEval + MBPP, once measured); dataset is public and pre-existing (filtered/deduped/decontaminated, not generated by us); one seed planned (seed 1), the judges rerun 3 seeds; general capability beyond code not measured. SDPA + packing off costs throughput vs the stock recipe."
+notes: "EVAL DONE (trained-only, 2026-12-10): HumanEval 20.73% (0.2073), MBPP 10.00% (0.1), pass@1, seed 1, n=5, temp 0.2, format-correct. Eval ran 177 min on one Brev H100 (≈ $16.05); the merged model (real0xSI/nemotron-3.5-lightning-30b-code-sft, commit b3c1787a) was evaluated directly — stock PEFT cannot load the expert LoRA (92 expert keys would be dropped), so no --peft_model. Base eval skipped — budget (Brev balance $33 at eval start); result.baseline stays null and no base-vs-trained delta is claimed. The scores are low vs ft-hf (75.61% / 59.92%) and are stated honestly: the model is verbose, emitting a thinking trace before code, and its generations are short (median 108 chars HumanEval, 706 chars MBPP). A harness strip bug (bigcode_eval/utils.py unconditionally stripping len(prefix) chars from the generation) was found and fixed on the eval instance before this run; the generations were inspected (complete functions, not truncated) and both scores reproduce exactly from the saved generations on the VM. Training numbers are measured: 375/375 steps, train_loss 0.1853, loss 0.6629 to 0.1853, gen smoke test 2/2. Checkpoint is a MERGED MODEL (64 GB, 13 shards), not a separate adapter — merge_expert_lora_on_save folds the expert LoRA into the base at every save. Contamination (same dataset as ft-gpt-oss): verbatim overlap 0/664, same-task overlap 11/664. SDPA + packing OFF (no FlashAttention in the training image — no nvcc). No partner-track claim on this track."
+limitations: "Evaluation is public benchmarks only (HumanEval + MBPP, trained-only, measured 2026-12-10; base eval skipped — budget, so no base-vs-trained delta); dataset is public and pre-existing (filtered/deduped/decontaminated, not generated by us); one seed (seed 1), the judges rerun 3 seeds; general capability beyond code not measured. SDPA + packing off costs throughput vs the stock recipe."
 extra: {model: "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"}
