@@ -1,12 +1,8 @@
-/* Public API of the native byte-level BPE engine (my own implementation).
- * Method note: see native_bpe_common.h -- the method follows the published
- * approach of Droptops / Manny, named in `builds_on`; this code is written
- * from scratch.
- *
- * The engine returns RAW token ids only (no EOS, no truncation). The Python
- * caller applies the bake's truncate/EOS/filter rules exactly as the stock
- * path does, so digest equality reduces to encoder equality.
- */
+/* Public API of the native byte-level BPE engine. The method follows the
+ * published approach of Droptops / Manny (named in `builds_on`); this code
+ * is written from scratch. See native_bpe_common.h for the design note.
+ * Returns RAW token ids only (no EOS, no truncation); the Python caller
+ * applies the bake's rules, so digest equality is encoder equality. */
 #ifndef HALO_NATIVE_BPE_H
 #define HALO_NATIVE_BPE_H
 
