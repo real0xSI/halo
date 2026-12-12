@@ -1,15 +1,6 @@
-# Halo Competition submission: competition/submission.yaml. Track ft-meta.
-# Training DONE 2026-12-10 (375/375 steps, train_loss 0.1574, gen_ok=True);
-# adapter public on the Hub, writeup Space live.
-# EVAL (trained-only, pass@1, seed 1, n=5, temp 0.2): HumanEval 73.90%
-# measured 2026-12-12 with base weights in 4-bit NF4 (bitsandbytes, Kaggle
-# 2xT4, adapter on top) after the original bf16 HumanEval generations were
-# corrupted by a harness strip bug (see notes); MBPP 63.00% VALID in bf16
-# on H100 (2026-12-10, generations post strip-bug fix, inspected complete).
-# Mixed precision is disclosed in conditions/extra/notes. Base eval SKIPPED —
-# budget.
-# final_review stays false until Principal orders the flip, after research +
-# audit of the finished numbers.
+# Halo submission manifest — track ft-meta.
+# Mixed-precision evaluation is disclosed in result.conditions, notes, and extra.
+# Evaluation details and caveats are in result.conditions, notes, and limitations.
 
 schema: 1
 
