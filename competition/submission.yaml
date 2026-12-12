@@ -62,7 +62,7 @@ finetune:
   post: "https://x.com/superiswonz/status/2129936061463970113"
 
 partner:
-  used: "OpenRouter - blinded A/B judge panel on 60 problems (30 HumanEval + 30 MBPP, first sample of n=5, seed 7) comparing base vs trained ft-gpt-oss outputs: 2 judges (Nvidia Nemotron 3 Ultra 550B, Meta Muse Ember 1.1), 120 judgments; trained won 71 (59%), base 9 (8%), tied 40 (33%). Cost $0.069 (110 judgments on free routes, 10 paid)."
+  used: "OpenRouter - blinded A/B judge panel on 60 problems (30 HumanEval + 30 MBPP, first sample of n=5, seed 7) comparing base vs trained ft-gpt-oss outputs: 2 judges (Nvidia Nemotron 3 Ultra 550B, Meta Muse Ember 1.1), 120 judgments; trained won 71 (59%), base 9 (8%), tied 40 (33%). Cost $0.069 (110 judgments on free routes, 10 paid). Addendum 2026-12-12 (multi-model judge panel, same 10-candidate set: 5 correct, 5 deliberately buggy, PASS/FAIL vs ground truth): Anthropic claude-fable-5.2 via OpenRouter 10/10 ($0.030, 1,494 tokens); Moonshot kimi-k3 via OpenRouter 10/10 ($0.013, 2,431 tokens); Meta muse-wonder-1.0 via the Meta Model API 10/10 ($0.044, 2,727 tokens); OpenAI gpt-6.3-astra via OpenRouter 9/10 ($0.010, 754 tokens; correct factorial judged FAIL); OpenAI gpt-5-mini via OpenRouter 9/10 ($0.006, 3,832 tokens; correct palindrome judged FAIL). Mistral codestral-2508 also judged 10/10 the same day on a different candidate set, so it is not directly comparable. The OpenAI partner credit itself was exhausted/paused at the time of writing and we do not claim it - the GPT calls were routed and paid through OpenRouter. Small probe set; cross-provider judging evidence, not a model-quality benchmark. Scores above unchanged."
   url: "https://huggingface.co/spaces/real0xSI/halo-writeup"
   video: ""
 
