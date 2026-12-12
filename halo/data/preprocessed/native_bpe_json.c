@@ -1,20 +1,13 @@
-/* Minimal JSON reader + NativeBpeEngine construction from tokenizer.json.
- * Written from scratch for this track. Only the fields the engine needs are
- * parsed (model.type / model.ignore_merges / model.vocab / model.merges /
- * top-level added_tokens); every other value is skipped, so a 27 MB file
- * loads without building a DOM.
- *
- * Vocab keys are stored as RAW BYTES: each key is a byte-level-alphabet
- * string, decoded back to bytes through the inverse byte_encoder. Merges are
- * resolved to (id, id) -> (rank, merged_id) at load time, so the hot merge
- * loop never touches strings.
- */
+/* Minimal JSON reader + engine construction from tokenizer.json. The
+ * method follows the published approach of Droptops / Manny (named in
+ * `builds_on`); this code is written from scratch.
+ * Only the fields the engine needs are parsed, so a 27 MB file loads
+ * without a DOM. Vocab keys are stored as raw bytes and merges resolved
+ * to ids at load time, so the hot merge loop never touches strings. */
 #include "native_bpe_common.h"
 #include "native_bpe.h"
 
-/* ------------------------------------------------------------------ */
 /* JSON reader over a byte buffer.                                     */
-/* ------------------------------------------------------------------ */
 typedef struct {
     const uint8_t *p;
     const uint8_t *end;
@@ -225,9 +218,7 @@ static int nb_parse_bool(NbJson *j, int *out) {
     return 0;
 }
 
-/* ------------------------------------------------------------------ */
 /* Engine construction.                                                */
-/* ------------------------------------------------------------------ */
 static int nb_arena_reserve(NativeBpeEngine *e, size_t n, uint8_t **out) {
     /* The arena is pre-sized in native_bpe_create and must never move:
      * vocab slots and added tokens hold pointers into it. Fail loudly
