@@ -1,14 +1,5 @@
-# Halo Competition submission: competition/submission.yaml — OPTIMIZATION track.
-# Category 1 (opt-gpt-oss). Branch opt-cpu of the public fork real0xSI/halo.
-# Full measurement: Gate 7, 2026-12-08 — 2 warm-up + 6 measured launches,
-# 3 interleaved repeats per side, HF Jobs h200 single. compare.py report:
-# gain 4.278 (+327.8%), all checks pass (inputs, batch_digests,
-# cold_launches, whole_launch). final_review stays FALSE until Principal
-# confirms it explicitly (same rule as Category 2).
-# Best use of Firecrawl claimed 2026-12-08 (partner_tracks: [firecrawl],
-# section 6): 4 searches + 5 scrapes, 13 Firecrawl credits — official
-# rules + same-track rival (ashish-soni08, 1.38x) research; evidence in
-# goals/halo-category-1-and-3-optimization/files/best-use-2026-12-08/firecrawl-evidence.md.
+# Halo submission manifest — Category 1 (opt-gpt-oss), branch opt-cpu.
+# Best use of Firecrawl claimed (partner_tracks below; SUBMISSION.md §6).
 
 schema: 1
 
