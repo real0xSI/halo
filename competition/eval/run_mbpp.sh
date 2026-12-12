@@ -1,31 +1,12 @@
 #!/bin/bash
-# Score a model on instruct-mbpp-nocontext — format-correct MBPP for gpt-oss.
-#
-# ONE command that scores a model (submission.yaml finetune.eval_command):
-#   bash competition/eval/run_mbpp.sh <model> [seed] [outdir]
-#     model:  HF repo or local path, e.g. openai/gpt-oss-20b
-#     seed:   default 1 (judges run 3 seeds: 1, 2, 3)
-#     outdir: default ./eval-mbpp (generations + score JSON land here)
-#
-# Self-contained from a clean checkout of this fork: it clones the upstream
-# bigcode-evaluation-harness, drops in the task file shipped in THIS repo
-# (competition/eval/instruct_mbpp_nocontext.py — the single home for the
-# task), registers it in tasks/__init__.py the same way the harness
-# registers its own instruct_humaneval, then runs generation + offline
-# scoring. No bucket, no private mount, no second copy of the task.
-#
-# Generation flags are EXACTLY the validated ones (re-eval penuh
-# format-correct, seed 1, n=5, batch 5): temperature 0.2, n_samples 5,
-# batch_size 5, max_length_generation 512, bf16, generation_only, the three
-# Harmony --instruction_tokens, --prefix "". Scoring reuses the same
-# harness checkout in load mode (--load_generations_path): the model is NOT
-# re-loaded for scoring (main.py: Evaluator(None, None)); --model is passed
-# only so the score JSON names the right model. --n_samples 5 MUST be
-# passed to scoring too — the evaluator truncates generations to n_samples,
-# and the default 1 would score only the first sample per task.
-#
-# Run on the public Halo image (single node, 1 GPU, h200 in our runs).
-# $0 GPU in this repo: generation needs a GPU; scoring is CPU-only.
+# Score a model on instruct-mbpp-nocontext (format-correct MBPP).
+# Usage: bash competition/eval/run_mbpp.sh <model> [seed=1] [outdir=./eval-mbpp]
+#   model: HF repo or local path; judges run seeds 1, 2, 3.
+# Generation flags are identical to run_humaneval.sh; clones the harness,
+# copies instruct_mbpp_nocontext.py in and registers it, generation on
+# GPU, scoring offline (CPU, model not re-loaded).
+# --n_samples 5 is required in scoring too: the evaluator truncates to
+# n_samples, so the default 1 would score only the first sample per task.
 set -euo pipefail
 
 MODEL="${1:-}"
