@@ -69,9 +69,7 @@ PROBE_STRINGS = [
 _C_DIR = Path(__file__).resolve().parent
 _C_SOURCES = ["native_bpe_json.c", "native_bpe_encode.c"]
 
-# ----------------------------------------------------------------------
 # Eligibility (hard gates H1-H7; any fail -> refuse, use the HF path).
-# ----------------------------------------------------------------------
 
 
 def resolve_lexer_id(pre_tokenizer) -> int | None:
@@ -187,9 +185,7 @@ def check_eligibility(tokenizer_bytes: bytes) -> dict:
     return {"ok": not reasons, "lexer_id": lexer_id, "reasons": reasons}
 
 
-# ----------------------------------------------------------------------
 # Compile (background, ephemeral).
-# ----------------------------------------------------------------------
 
 _compile_lock = threading.Lock()
 _compile_future: Future | None = None
@@ -266,9 +262,7 @@ def _load_lib(so_path: str):
     return lib
 
 
-# ----------------------------------------------------------------------
 # Engine handle.
-# ----------------------------------------------------------------------
 
 
 class NativeBpe:
@@ -369,7 +363,6 @@ class NativeBpe:
         self.close()
 
 
-# ----------------------------------------------------------------------
 # Worker-engine plumbing (map-function safe).
 #
 # The map function handed to datasets.map is fingerprinted with dill,
@@ -380,7 +373,6 @@ class NativeBpe:
 # worker that starts fresh (spawn / fresh import) creates it lazily on
 # first use. Either way a failure returns None and the caller falls
 # back to the stock HF path with a LOUD warning.
-# ----------------------------------------------------------------------
 
 _worker_engine: NativeBpe | None = None
 _worker_engine_key: tuple | None = None
