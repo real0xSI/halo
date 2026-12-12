@@ -1,20 +1,14 @@
-/* Native byte-level BPE engine (my own implementation, written for the Halo
- * opt-gpt-oss track). Method note: the approach -- a C99 byte-level BPE bulk
- * encoder with a parity probe against the HF backend and a clean fallback --
- * follows the method published by Droptops / Manny
- * (github.com/Droptops/halo, branch opt-mistral, commit 1efd3e8d47aa), which
- * is named in `builds_on`. The code below is written from scratch: different
- * structure, different API, different lexer/parser. It is NOT a copy.
+/* Native byte-level BPE engine. The method -- a C99 byte-level BPE bulk
+ * encoder with a parity probe against the HF backend and a clean fallback
+ * -- follows the published approach of Droptops / Manny
+ * (github.com/Droptops/halo, branch opt-mistral, commit 1efd3e8d47aa),
+ * named in `builds_on`; this code is written from scratch, not a copy.
  *
- * Design: the engine holds a tokenizer's vocab + merges + added tokens,
- * parsed from tokenizer.json. Encoding is two-phase per text: (1) split on
- * added tokens (LeftmostLongest, literal), (2) pre-tokenize each span with a
- * hand-written scanner for the Split regex, then BPE-merge each pre-token
- * by merge rank. The engine is config-independent: it returns RAW ids
- * (no EOS, no truncation) and the Python caller applies the bake's
- * truncate/EOS/filter rules exactly as the stock path does, so a digest
- * match reduces to: C encode(text) == HF encode(text) per document.
- */
+ * Design: holds vocab + merges + added tokens parsed from tokenizer.json.
+ * Per text: split on added tokens (LeftmostLongest, literal), pre-tokenize
+ * each span with a hand-written Split-regex scanner, then BPE-merge by
+ * rank. Returns RAW ids (no EOS/truncation); the Python caller applies the
+ * bake's rules, so a digest match is C encode == HF encode per document. */
 #ifndef HALO_NATIVE_BPE_COMMON_H
 #define HALO_NATIVE_BPE_COMMON_H
 
@@ -37,7 +31,7 @@
 #define NB_LEXER_TEKKEN 1
 #define NB_LEXER_O200K 2
 
-/* ---- overflow-checked allocation: NULL on failure, never wraps. ---- */
+/* overflow-checked allocation: NULL on failure, never wraps. */
 static inline void *nb_malloc(size_t n) {
     return malloc(n ? n : 1);
 }
@@ -57,7 +51,7 @@ static inline int nb_mul_overflow(size_t a, size_t b, size_t *out) {
     return 0;
 }
 
-/* ---- FNV-1a 64-bit hash over bytes. ---- */
+/* FNV-1a 64-bit hash over bytes. */
 static inline uint64_t nb_fnv1a(const uint8_t *data, size_t len) {
     uint64_t h = 14695981039346656037ULL;
     for (size_t i = 0; i < len; i++) {
@@ -67,13 +61,13 @@ static inline uint64_t nb_fnv1a(const uint8_t *data, size_t len) {
     return h;
 }
 
-/* ---- 64-bit mix (splitmix64 finalizer): avalanches every input bit
+/* 64-bit mix (splitmix64 finalizer): avalanches every input bit
  * into the low bits, so a table index taken from the low bits depends
  * on the whole key. The old merge hash (key * FNV_PRIME) was broken:
  * (a<<32)*prime is a multiple of 2^32, so the index depended only on
  * the second symbol b -- every merge pair sharing b clustered in one
  * bucket and lookups degraded to O(n) (measured ~80x slower than the
- * reference engine). ---- */
+ * reference engine). */
 static inline uint64_t nb_hash_u64(uint64_t x) {
     x ^= x >> 30;
     x *= 0xbf58476d1ce4e5b9ULL;
@@ -88,7 +82,7 @@ static inline uint64_t nb_merge_hash(int32_t a, int32_t b) {
     return nb_hash_u64(key);
 }
 
-/* ---- GPT-2 byte-level alphabet (byte <-> unicode code point). ----
+/* GPT-2 byte-level alphabet (byte <-> unicode code point). ----
  * The 256 bytes map to code points as: printable ASCII 33..126 and
  * 161..172, 174..255 map to themselves; the remaining 68 bytes map to
  * code points 256..323 in order. Computed here (no hardcoded table). */
@@ -113,7 +107,7 @@ static inline void nb_byte_decoder_init(int32_t inv[324]) {
     for (int b = 0; b < 256; b++) inv[enc[b]] = b;
 }
 
-/* ---- hash-table slots. ---- */
+/* hash-table slots. */
 typedef struct {
     uint64_t hash;
     const uint8_t *key; /* points into the engine arena */
