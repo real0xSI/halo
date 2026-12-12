@@ -1,22 +1,10 @@
 #!/bin/bash
-# Score a model on BOTH benchmarks — HumanEval + MBPP, format-correct for gpt-oss.
-#
-# THE one eval command (submission.yaml run.command / finetune.eval_command):
-#   bash competition/eval/run_eval.sh <model> [seed] [outdir]
-#     model:  HF repo or local path, e.g. openai/gpt-oss-20b
-#     seed:   default 1 (judges run 3 seeds: 1, 2, 3)
-#     outdir: default ./eval (humaneval/ + mbpp/ subdirs land here)
-#
-# Runs competition/eval/run_humaneval.sh (built-in harness task
-# instruct-humaneval-nocontext) then competition/eval/run_mbpp.sh (fork task
-# instruct-mbpp-nocontext) with IDENTICAL generation flags for both models
-# and both benchmarks: temperature 0.2, n_samples 5, batch_size 5,
-# max_length_generation 512, bf16, the three Harmony --instruction_tokens,
-# --prefix "". Generation on GPU, scoring offline (CPU) from the saved
-# generations with --n_samples 5.
-#
-# Self-contained from a clean checkout of this fork. No bucket, no private
-# mount. Prints both pass@1 values at the end.
+# Score a model on HumanEval + MBPP (format-correct for gpt-oss).
+# Usage: bash competition/eval/run_eval.sh <model> [seed=1] [outdir=./eval]
+#   model: HF repo or local path; judges run seeds 1, 2, 3.
+# Runs run_humaneval.sh then run_mbpp.sh with identical generation flags
+# for both benchmarks; generation on GPU, scoring offline (CPU) with
+# --n_samples 5 (required: scoring truncates to n_samples, default 1).
 set -euo pipefail
 
 MODEL="${1:-}"
