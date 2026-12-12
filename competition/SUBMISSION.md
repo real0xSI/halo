@@ -71,6 +71,24 @@ verbatim overlap 0/664, same-task overlap 11/664; dropping those 11 moves
 trained scores to HumanEval 73.62–74.23% and MBPP 61.59–63.63% — the
 conclusion does not change.
 
+## Sponsor addendum (2026-12-12)
+
+**Multi-model judge panel.** On 2026-12-12 we ran the same 10-candidate judge set
+(5 correct, 5 deliberately buggy Python functions, PASS/FAIL against ground truth)
+across five frontier models from four providers: Anthropic `claude-fable-5.2` via
+OpenRouter matched **10/10** verdicts ($0.030, 1,494 tokens), Moonshot `kimi-k3` via
+OpenRouter **10/10** ($0.013, 2,431 tokens), Meta `muse-wonder-1.0` via the Meta
+Model API **10/10** ($0.044, 2,727 tokens), OpenAI `gpt-6.3-astra` via OpenRouter
+9/10 ($0.010, 754 tokens), and OpenAI `gpt-5-mini` via OpenRouter 9/10 ($0.006,
+3,832 tokens). The two GPT misses were on different candidates (a correct palindrome
+and a correct factorial respectively). Mistral `codestral-2508` also judged 10/10
+the same day, but on a different candidate set, so it is not directly comparable.
+This panel is our cross-provider judging evidence; the OpenAI partner credit itself
+was exhausted/paused at the time of writing and we do not claim it — the GPT calls
+were routed and paid through OpenRouter. The set is small (10 simple functions):
+evidence the judging path works across providers, not a model-quality benchmark.
+Benchmark scores above are unchanged.
+
 ## Acknowledgment
 
 - Rules read and accepted by: @real0xSI, 2026-12-03
