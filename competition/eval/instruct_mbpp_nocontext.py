@@ -1,92 +1,32 @@
 """Instruct-MBPP without context — format-correct MBPP for chat/SFT models.
 
-Mirrors ``InstructHumanEvalWithoutContext`` (``instruct_humaneval.py``) for
-MBPP, following the pattern proven for HumanEval (VALIDATION-EVAL-FORMAT.md,
-format-20 95% vs raw-20 0%):
+Mirrors InstructHumanEvalWithoutContext for MBPP: the model gets only the
+instruction (no docstring, signature or imports) and writes the complete
+function itself. Prompt via _make_instruction_prompt {"instruction": ...,
+"context": ""} with the same three Harmony --instruction_tokens as
+HumanEval, so it matches the training render char-for-char. Scoring stays
+canonical MBPP (get_reference joins test_list, process_results calls
+compute_code_eval); only the prompt format changes — same 500 tasks/order.
 
-* The model is given ONLY the instruction — no docstring prompt, no function
-  signature, no imports. It must write the COMPLETE function itself.
-* The prompt is built by ``_make_instruction_prompt`` (``utils.py``) from
-  ``{"instruction": ..., "context": ""}`` with the same three Harmony
-  ``--instruction_tokens`` as the HumanEval format run, so the rendered
-  prompt is IDENTICAL char-for-char to the training render
-  (``jinja-templates/gpt-oss/gpt-oss-multiturn.jinja``, messages=[{user}],
-  ``add_generation_prompt=True``, no system message, empty analysis channel).
-* Scoring stays canonical MBPP: ``get_reference`` returns
-  ``"\\n".join(doc["test_list"])`` (exactly like raw ``mbpp.MBPP``) and
-  ``process_results`` calls the same ``compute_code_eval``. Only the prompt
-  format changes — same 500 tasks, same order, same 3 tests per task.
+instruction = doc["text"] + "\\n" + doc["test_list"][0]: the same information
+as raw MBPP (description + first test, which carries the function name),
+reframed as an instruction; without it the name is unknown -> NameError.
 
-Instruction content
--------------------
-``instruction = doc["text"] + "\\n" + doc["test_list"][0]`` — i.e. exactly the
-information the raw MBPP prompt carries (task description + first test
-example, which is how the function NAME reaches the model), re-framed from a
-docstring into an instruction. The first test is NOT extra information: the
-raw prompt (``mbpp.py:48-53``) contains it too. Without it the model could
-not know the expected function name (``text`` alone never states it), and
-every test would fail with NameError — a false FAILED verdict of the same
-kind the WithContext HumanEval trap produced (VALIDATION-EVAL-FORMAT.md §1).
+Postprocess differs from HumanEval: MBPP has no context/imports to prepend
+and 89/500 canonical solutions have lines before the first def, so the
+preamble is kept — but only real top-level code (import/from/class/def/@/
+assignment + indented continuations); prose is dropped, else SyntaxError.
+Code after the target is kept likewise (helper row 212, constants rows
+7/111/385/405); blank/comment lines never end a block (row 53).
 
-Postprocess — why it differs from HumanEval-nocontext
-------------------------------------------------------
-HumanEval-nocontext truncates to ``def <entry_point>`` and prepends the
-imports from ``context``. That pattern CANNOT be copied blindly for MBPP:
-
-* MBPP has no ``context``/imports field to prepend, and 89/500 canonical
-  solutions have lines BEFORE the first ``def`` (imports, helper ``def``s,
-  and one ``class Node:`` block, row 356). Stripping to ``def`` would break
-  those rows. So the preamble is kept, but ONLY lines that are real top-level
-  code (``import`` / ``from ... import`` / ``class`` / ``def`` / ``@``,
-  plus their indented continuations); prose lines are dropped, otherwise the
-  candidate would be a SyntaxError.
-* The scan keeps the target function plus any other real top-level code
-  around it, and drops prose: a non-empty column-0 line that is not a code
-  construct ends the current block. All 500 canonical solutions end with a
-  ``return``; truncation is by indentation, not by searching for ``return``,
-  so it also works for functions whose last statement is not a return.
-* Stop words are the canonical MBPP ones (same list as ``mbpp.MBPP``),
-  applied in the same order as raw MBPP (fence-strip, then
-  ``_stop_at_stop_token``). Known quirk, inherited unchanged from raw MBPP:
-  the ``"\\nclass"`` stop word cuts a ``class`` definition that follows
-  another line, so a class-based solution only survives when the class is
-  the first thing emitted — exactly the raw-MBPP behaviour, equal footing
-  for baseline and trained. Row 356's canonical solution starts with
-  ``class Node:`` at offset 0, so it survives; row 331's canonical solution
-  (``from heapq import ...`` THEN ``class Node:``) is cut by it in BOTH raw
-  and format mode — a 1-row (0.2%) harness ceiling, proven in CPU
-  validation, not a defect of this task.
-* Code AFTER the target function is kept when it is real top-level code
-  (``import`` / ``from`` / ``class`` / ``def`` / ``@`` / module-level
-  assignment) — row 212's canonical solution defines its helper
-  ``binary_search`` AFTER the tested function, and rows 7/111/385/405 put
-  module-level constants (``MAX = 3000``, ``NO_OF_CHARS = 256``,
-  ``regex = ...``) BEFORE it. Dropping either would fail canonical
-  solutions that raw MBPP passes. Prose lines are still dropped, and
-  comment-only / blank lines never end a block (row 53's canonical body
-  has a column-0 comment line followed by 1-space-indented code).
-
-``test_setup_code``
-------------------
-Only 1/500 rows (idx 356) has a non-empty ``test_setup_code`` (it builds
-``root``/``root1``/``root2`` trees from ``Node``). Raw MBPP scoring does NOT
-prepend it either (``compute_code_eval`` executes ``candidate + test`` only),
-and row 356's canonical solution defines ``class Node`` itself, so the setup
-is redundant when the candidate is complete. This task keeps the canonical
-behaviour (no setup prepended) so format-MBPP stays apples-to-apples with
-raw MBPP. If a model emits only ``def get_height(...)`` without the class,
-row 356 fails in BOTH raw and format mode — a model failure, not a harness
-one.
-
-Registration: ``create_all_tasks()`` returns
-``{"instruct-mbpp-nocontext": InstructMBPPWithoutContext}``. This file is
-the single home for the task: it lives in the Halo fork under
-``competition/eval/`` and is copied into a fresh bigcode-evaluation-harness
-checkout by ``competition/eval/run_mbpp.sh``, which registers it in
-``tasks/__init__.py`` the same way the harness registers
-``instruct_humaneval``. No bucket copy, no second injector.
+Stop words are canonical MBPP, same order as raw. Quirk inherited:
+"\\nclass" cuts a class following another line, so a class solution survives
+only when the class comes first — row 356 (class Node at offset 0) survives,
+row 331 (import, then class) is cut in both raw and format mode: a 1-row
+harness ceiling, not a defect. test_setup_code (only row 356) is not
+prepended, matching raw MBPP. run_mbpp.sh copies this file into a fresh
+harness checkout and registers it via create_all_tasks().
 """
-
 import re
 
 from bigcode_eval.base import Task
