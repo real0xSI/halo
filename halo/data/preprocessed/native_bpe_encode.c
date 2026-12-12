@@ -1,23 +1,15 @@
-/* Native byte-level BPE encoder (my own implementation, written for the
- * Halo opt-gpt-oss track). Method note: see native_bpe_common.h -- the
- * method follows the published approach of Droptops / Manny, named in
- * `builds_on`; this code is written from scratch.
- *
- * Pipeline per text: split on added tokens (LeftmostLongest, literal) ->
- * pre-tokenize each span with a hand-written scanner for the Split regex
- * (TEKKEN / O200K) -> BPE-merge each pre-token by merge rank. Returns RAW
- * ids only (no EOS, no truncation); the Python caller applies the bake's
- * rules, so digest equality reduces to encoder equality.
- */
+/* Native byte-level BPE encoder. The method follows the published
+ * approach of Droptops / Manny (named in `builds_on`); this code is
+ * written from scratch. See native_bpe_common.h for the design note.
+ * Pipeline: added-token split -> Split-regex pre-tokenize -> BPE merge by
+ * rank. RAW ids only; the Python caller applies the bake's rules. */
 #include "native_bpe_common.h"
 #include "native_bpe_unicode.h"
 #include "native_bpe.h"
 
 #include <pthread.h>
 
-/* ------------------------------------------------------------------ */
 /* UTF-8 decode. Returns bytes consumed (1-4), or 0 on invalid input. */
-/* ------------------------------------------------------------------ */
 static int nb_utf8_decode(const uint8_t *s, size_t len, uint32_t *cp_out) {
     if (len == 0) return 0;
     uint8_t c = s[0];
@@ -46,21 +38,17 @@ static int nb_utf8_decode(const uint8_t *s, size_t len, uint32_t *cp_out) {
     return 0;
 }
 
-/* ------------------------------------------------------------------ */
 /* Category predicates on the generated tables.                        */
-/* ------------------------------------------------------------------ */
 #define NB_IS_UPPER(cat) ((cat) == NB_CAT_LU || (cat) == NB_CAT_LT || (cat) == NB_CAT_LM || (cat) == NB_CAT_LO || (cat) == NB_CAT_M)
 #define NB_IS_LOWER(cat) ((cat) == NB_CAT_LL || (cat) == NB_CAT_LM || (cat) == NB_CAT_LO || (cat) == NB_CAT_M)
 #define NB_IS_LETTER(cat) ((cat) >= NB_CAT_LU && (cat) <= NB_CAT_LL)
 
 static inline int nb_is_nl(uint32_t cp) { return cp == '\r' || cp == '\n'; }
 
-/* ------------------------------------------------------------------ */
 /* Pre-tokenizer scanner (Split regex, Isolated behavior).             */
 /* Returns the end code-point index of the next pre-token, or pos when */
 /* nothing matches (cannot happen for valid input: every char matches  */
 /* one of the alternatives).                                           */
-/* ------------------------------------------------------------------ */
 
 /* Match the letter part UPPER* LOWER+ (Alt1: min_upper=0,min_lower=1) or
  * UPPER+ LOWER* (Alt2: min_upper=1,min_lower=0), starting at pos (after
@@ -178,9 +166,7 @@ static uint32_t nb_lex_next(const NativeBpeEngine *e, const uint32_t *cps, uint3
     return pos; /* no progress: caller treats as an error */
 }
 
-/* ------------------------------------------------------------------ */
 /* BPE merge of one pre-token's bytes.                                 */
-/* ------------------------------------------------------------------ */
 static int32_t nb_bpe_merge_piece(const NativeBpeEngine *e, const uint8_t *bytes, uint32_t len,
                                   int32_t *syms, uint32_t sym_cap) {
     if (len == 0) return 0;
@@ -234,9 +220,7 @@ static int32_t nb_bpe_merge_piece(const NativeBpeEngine *e, const uint8_t *bytes
     return (int32_t)n;
 }
 
-/* ------------------------------------------------------------------ */
 /* Added-token split (LeftmostLongest, literal).                       */
-/* ------------------------------------------------------------------ */
 /* Longest added token starting at byte position pos, or NULL. */
 static const NbAddedToken *nb_added_match_at(const NativeBpeEngine *e, const uint8_t *text,
                                              size_t len, size_t pos) {
@@ -251,9 +235,7 @@ static const NbAddedToken *nb_added_match_at(const NativeBpeEngine *e, const uin
     return NULL;
 }
 
-/* ------------------------------------------------------------------ */
 /* Scratch buffers (per thread).                                       */
-/* ------------------------------------------------------------------ */
 typedef struct {
     uint32_t *cps;
     uint32_t *byte_off; /* byte offset per code point, plus sentinel */
@@ -345,9 +327,7 @@ static int nb_encode_span(const NativeBpeEngine *e, NbScratch *s,
     return 0;
 }
 
-/* ------------------------------------------------------------------ */
 /* Public API.                                                         */
-/* ------------------------------------------------------------------ */
 
 /* Encode one text (raw UTF-8 bytes). Returns the id count, or -1. The
  * output buffer must hold at least out_cap ids. No EOS, no truncation. */
