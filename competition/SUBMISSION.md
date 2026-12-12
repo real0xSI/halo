@@ -95,6 +95,65 @@ measured base median — the kit number is a single earlier run, not an
 interleaved comparison; the 2.799 gain is base-vs-head measured in the
 same run.
 
+## Best use of Token Factory and Tavily
+
+We used the two partner tools in separate, auditable roles: Nebius Token Factory as
+an independent LLM judge over model generations, and Tavily for grounding that
+judging workflow in retrieved real-world facts instead of the models' own memory.
+`partner_tracks: [nebius]` (Tavily has no separate enum value).
+
+**Nebius Token Factory.** On 2026-12-08 we ran `openai/gpt-oss-120b` on Token Factory
+as a blind code judge (JSON score/verdict/reason against hidden tests). On five
+HumanEval-style problems with one correct and one subtly buggy candidate each, the
+judge discriminated perfectly: 5/5 correct candidates 10/10 PASS, 5/5 buggy
+candidates FAIL (scores 0, 8, 0, 7, 0), every planted bug named. Re-run unchanged on
+10 real checkpoint-257 HumanEval generations, it agreed with executed test ground
+truth 9/10 (9/9 on items that produced a verdict; one item exhausted its 512-token
+budget with no verdict).
+
+**Tavily.** On 2026-12-12 we ran six Tavily searches and one extract (two URLs)
+through the Tavily API, spending roughly seven credits from our Researcher-plan
+allowance (usage read live before the run: 32 of 1,000 credits). We used Tavily for
+three concrete things:
+
+1. **Verifying the track itself.** Extracting the official competition page
+   (whitecircle.com/halo/competition.md) confirmed the intended split of labour:
+   Token Factory for generating synthetic training data with open models, Tavily
+   credits for web search and scraping for agents. Our workflow follows that split.
+2. **Grounding the synthetic-data/judging method.** Tavily retrieval on synthetic-data
+   practice supported the pipeline shape we used — anchor on a small high-quality
+   real seed, expand with a teacher model, filter with a judge/rubric — rather than
+   generating unfiltered synthetic data and trusting it.
+3. **Building a grounded judge prompt set.** From the retrieved sources we built six
+   factual prompts whose expected answers are copied from the retrieved snippets,
+   each with its source URL (official Nobel Prize and Halo pages, Mistral AI
+   reference facts, an AWS inference-optimization report, and one clearly-labelled
+   third-party model-spec item). The set is designed to be run identically on the
+   base and tuned models and scored by the Nebius judge, so factual grounding is
+   checked against retrieved evidence, not against another model's recollection.
+
+To be precise about scope: Tavily did not train the model and does not change the
+opt-mistral optimization result. Its contribution is verification and grounding —
+the facts our judging relies on are retrieved, sourced, and reproducible, and the
+raw Tavily responses (queries, timestamps, request IDs, result URLs) are kept with
+our submission evidence.
+
+**Synthetic data with Token Factory + Tavily (2026-12-12).** The track is "Best use
+of Token Factory and Tavily", so we also ran the data-generation side: a Tavily web
+search on BPE merge-rank mechanics (5 results) grounded the prompt, and Nebius Token
+Factory (`openai/gpt-oss-120b`, 6,035 tokens) generated 8 synthetic SFT items on BPE
+mechanics (instruction + solution + 3 assert tests each). All 8 passed local
+execution validation (24/24 tests). Small evidence set, not training data used for
+this submission. `partner_tracks: [nebius]` (Tavily has no separate enum value).
+
+**Mistral.** Mistral sponsor credits ($100 API + 2 months Pro) were redeemed and used
+through the Mistral API on 2026-12-12: Codestral-2508 served as an independent code
+judge over 10 candidates (5 correct, 5 buggy), matching ground truth 10/10, and
+generated 4 synthetic Python SFT pairs, all 4 executing cleanly. This complements
+the Nebius judge and Tavily grounded prompts already reported for this track; it is
+verification/data-generation evidence, not a training run, and ft-mistral remains a
+no-go.
+
 ## Acknowledgment
 
 - Rules read and accepted by: @real0xSI, 2026-12-03
