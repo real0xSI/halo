@@ -76,6 +76,19 @@ byte-identical to upstream `70cd62be`.
 - `HuggingFaceFW/fineweb-edu`, config `sample-10BT`, file `sample/10BT/000_00000.parquet`, first 100,000 rows
 - Writeup: https://huggingface.co/spaces/real0xSI/halo-opt-nemotron-writeup
 
+## Best use of Baseten
+
+Baseten's hosted `openai/gpt-oss-120b` (fp4) judged 10 MBPP-style code
+solutions (10/10 agreement with ground truth, $0.0013), then was re-run
+unchanged on 10 real checkpoint-257 MBPP generations: 9/10 agreement
+(9/9 on items that produced a verdict), re-run cost $0.0019. Data
+generation (2026-12-12): the same Baseten Model API generated 8 synthetic
+SFT code-instruction items (instruction + reference solution + 3 assert
+tests each) in one completion (2,562 tokens); all 8 passed local
+execution validation (24/24 tests). Small evidence set, not training
+data the submitted model was trained on; no Baseten sandbox rollout
+was run.
+
 ## Limits
 
 CPU data-processing row only (whole 100k-row sample, max_length 4096,
