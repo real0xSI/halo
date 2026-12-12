@@ -1,30 +1,11 @@
 #!/bin/bash
-# Score a model on instruct-humaneval-nocontext — format-correct HumanEval for gpt-oss.
-#
-# ONE command that scores a model (submission.yaml finetune.eval_command):
-#   bash competition/eval/run_humaneval.sh <model> [seed] [outdir]
-#     model:  HF repo or local path, e.g. openai/gpt-oss-20b
-#     seed:   default 1 (judges run 3 seeds: 1, 2, 3)
-#     outdir: default ./eval-humaneval (generations + score JSON land here)
-#
-# Self-contained from a clean checkout of this fork: it clones the upstream
-# bigcode-evaluation-harness and uses its BUILT-IN task
-# instruct-humaneval-nocontext (no task file to inject — the task ships in
-# the harness itself, verified present by the registry check below), then
-# runs generation + offline scoring. No bucket, no private mount.
-#
-# Generation flags are EXACTLY the validated ones (re-eval penuh
-# format-correct, seed 1, n=5, batch 5): temperature 0.2, n_samples 5,
-# batch_size 5, max_length_generation 512, bf16, generation_only, the three
-# Harmony --instruction_tokens, --prefix "". Scoring reuses the same
-# harness checkout in load mode (--load_generations_path): the model is NOT
-# re-loaded for scoring (main.py: Evaluator(None, None)); --model is passed
-# only so the score JSON names the right model. --n_samples 5 MUST be
-# passed to scoring too — the evaluator truncates generations to n_samples,
-# and the default 1 would score only the first sample per task.
-#
-# Run on the public Halo image (single node, 1 GPU, h200 in our runs).
-# $0 GPU in this repo: generation needs a GPU; scoring is CPU-only.
+# Score a model on instruct-humaneval-nocontext (format-correct HumanEval).
+# Usage: bash competition/eval/run_humaneval.sh <model> [seed=1] [outdir=./eval-humaneval]
+#   model: HF repo or local path; judges run seeds 1, 2, 3.
+# Generation flags are identical to run_mbpp.sh; generation on GPU,
+# scoring offline (CPU, model not re-loaded) from saved generations.
+# --n_samples 5 is required in scoring too: the evaluator truncates to
+# n_samples, so the default 1 would score only the first sample per task.
 set -euo pipefail
 
 MODEL="${1:-}"
