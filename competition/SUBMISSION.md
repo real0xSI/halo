@@ -95,6 +95,18 @@ recipe. The merged checkpoint is 64 GB; a `resume_adapter/` artifact
 from the same run is also in the Hub repo and is not referenced by the
 model index.
 
+## Sponsor addendum (2026-12-12)
+
+Project-level sponsor use, shared across the ft tracks; no best-use
+partner-track claim is made on this track (`partner_tracks: []`), and the
+benchmark scores above are unchanged.
+
+**Linkup Rewind.** We used Linkup Rewind, the Training-platform search that returns the web as it was on a past day, to check eval leakage without post-cutoff contamination. Three as-of probes (Silicon Valley Bank safety as of 2023-03-08; HumanEval/GPT-4 scores as of 2024-01-15; Mistral's latest open model as of 2024-02-01) each returned only page versions whose valid_from was on or before the cutoff - e.g. the SVB probe surfaced only February 2023 pages, with no mention of the March 2023 collapse. This is the anti-leak property Halo's web-search environments need: rollouts and evals cannot see answers published after the cutoff. Honest scope: these were leakage probes for eval design, not a full web-search GRPO training run.
+
+**Daytona.** We used Daytona CPU sandboxes the way Halo 1.3.1 intends: as the isolated grading backend for environment-GRPO-style code execution, off the training host. In a fresh 1 vCPU / 1 GiB sandbox we graded six candidate solutions (three correct, three buggy) against their tests; the sandbox discriminated 6/6 correctly (correct = PASS, buggy = FAIL), after which the sandbox was deleted and the organization listed zero running sandboxes. Total cost was a fraction of a cent (~$0.0004 across two probe runs) against the $200 free credit, which covers CPU sandboxes (GPU sandboxes require paid GPU credits, verified live). Honest scope: this validates the grading path at probe scale; full environment-GRPO training needs multi-GPU training capacity beyond the sandbox credit.
+
+**Judge panel.** A multi-model judge panel the same day ran one 10-candidate set (5 correct, 5 buggy) across providers: Anthropic claude-fable-5.2 via OpenRouter 10/10, Moonshot kimi-k3 via OpenRouter 10/10, Meta muse-wonder-1.0 via the Meta Model API 10/10, OpenAI gpt-6.3-astra via OpenRouter 9/10, and OpenAI gpt-5-mini via OpenRouter 9/10; Mistral codestral-2508 judged 10/10 on a different set (not directly comparable). The OpenAI partner credit itself was exhausted/paused and we do not claim it - GPT calls were routed and paid through OpenRouter. Probe-scale judging evidence, not a model-quality benchmark.
+
 ## Acknowledgment
 
 - Rules read and accepted by: @real0xSI, 2026-12-03
