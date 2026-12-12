@@ -1,11 +1,3 @@
-# Halo Competition submission: competition/submission.yaml — OPTIMIZATION track.
-# Category 1 (opt-mistral). Branch opt-mistral of the public fork real0xSI/halo.
-# Full measurement: Gate 5, 2026-12-08 — 2 warm-up + 6 measured launches,
-# 3 interleaved repeats per side, HF Jobs h200 single. compare.py report:
-# gain 2.799 (+179.9%), all checks pass (inputs, batch_digests,
-# cold_launches, whole_launch). final_review stays FALSE until Principal
-# confirms it explicitly (same rule as Category 2 and opt-gpt-oss).
-
 schema: 1
 
 track: "opt-mistral"
@@ -16,8 +8,6 @@ title: "Skip the mask, fuse the filter: Mistral Small 4 data processing 2.80x fa
 
 description: "Two changes to Halo's text data-preparation path for the mistral-small-4 data-processing row — the same L2+L3 recipe proven on gpt-oss (Gate 3, 2.235x), transferred unchanged because the code is tokenizer-agnostic: (L2) packed text rows no longer build an attention_mask column that the packer drops and the packed collator rebuilds; (L3) the rejected-row filter is fused into the tokenize map as a batched drop, so the separate filter pass disappears. Same 100k-row FineWeb-Edu sample in, same 22,345 packed rows / 91,192,682 tokens out, bit-identical batch digests on every launch. Median 1,719.4 to 4,812.3 rows/s (+179.9%) over 3 interleaved repeats per side on one H200."
 
-# Upstream competition tip the work starts from (ancestor of branch work
-# be88c2f9 and of this branch; verified live 2026-12-08 via git merge-base).
 base_commit: "70cd62be9e925056afac9b8fa005bb72573079f8"
 
 run:
