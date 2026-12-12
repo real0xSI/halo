@@ -1,15 +1,5 @@
-# Halo Competition submission: competition/submission.yaml. Track ft-hf.
-# Training DONE 2026-12-10 (1000/1000 steps, train_loss 0.1699, gen_ok=True);
-# adapter public on the Hub, writeup Space live.
-# EVAL DONE (trained only, 2026-12-10): HumanEval 75.61% + MBPP 59.92%
-# (pass@1, seed 1, n=5, temp 0.2, format-correct ChatML tokens, empty prefix).
-# Base eval SKIPPED for now — Brev balance $33 does not fit full base+trained
-# evals (~$38); base numbers stay null and will be added only if the balance
-# allows after all 5 tracks' trained evals. result.value = HumanEval trained.
-# Eval script competition/eval/run_eval_ft.sh + fork MBPP task committed here;
-# per-model instruction tokens validated against the training render (F2).
-# final_review stays false until Principal orders the flip, after research +
-# audit of the finished numbers.
+# Halo submission manifest — track ft-hf.
+# Evaluation details and caveats are in result.conditions, notes, and limitations.
 
 schema: 1
 
