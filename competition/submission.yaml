@@ -1,14 +1,5 @@
-# Halo Competition submission: competition/submission.yaml. Track ft-nemotron.
-# Training DONE 2026-12-10 (375/375 steps, train_loss 0.1853, gen_ok=True);
-# checkpoint is a MERGED MODEL (64 GB, 13 shards), public on the Hub,
-# writeup Space live.
-# EVAL DONE (2026-12-10, trained-only): HumanEval 20.73%, MBPP 10.00%,
-# pass@1, seed 1, n=5, temp 0.2, format-correct, merged model evaluated
-# directly (stock PEFT cannot load the expert LoRA, so no --peft_model).
-# Base eval SKIPPED — budget (Brev balance $33; eval ran ~177 min ≈ $16.05).
-# result.baseline stays null; the numbers below are the trained model only.
-# final_review stays false until Principal orders the flip, after research +
-# audit of the finished numbers.
+# Halo submission manifest — track ft-nemotron.
+# Evaluation details and caveats are in result.conditions, notes, and limitations.
 
 schema: 1
 
