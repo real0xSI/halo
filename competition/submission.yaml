@@ -57,7 +57,7 @@ partner:
   url: ""
   video: ""
 
-final_review: false
+final_review: true
 trajectories: []
 builds_on: ["google/gemma-4-26B-A4B-it", "whitecircle/halo 1.3.0", "nvidia/OpenCodeInstruct", "bigcode-project/bigcode-evaluation-harness"]
 writeup: "https://huggingface.co/spaces/real0xSI/halo-ft-gemma-writeup"
