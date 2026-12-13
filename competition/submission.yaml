@@ -56,7 +56,7 @@ partner:
   url: "https://huggingface.co/spaces/real0xSI/halo-opt-writeup"
   video: ""
 
-final_review: false
+final_review: true
 trajectories: []
 builds_on: ["whitecircle/halo 1.3.0", "openai/gpt-oss-20b", "HuggingFaceFW/fineweb-edu", "github.com/Droptops/halo branch opt-mistral commit 1efd3e8d47aa (C99 hot-path method this reimplementation follows)"]
 writeup: "https://huggingface.co/spaces/real0xSI/halo-opt-writeup"
