@@ -50,7 +50,7 @@ finetune:
     - "Qwen: Qwen2.5-32B-Instruct"
   eval_command: "bash competition/eval/run_eval_ft.sh <model> <seed>"
   eval_data: "HumanEval (164) + MBPP (500) via bigcode-evaluation-harness; tasks instruct-humaneval-nocontext (built-in) + instruct-mbpp-nocontext (competition/eval/instruct_mbpp_nocontext.py in this fork)"
-  post: ""
+  post: "https://x.com/superiswonz/status/2132102246116815335"
 
 partner:
   used: ""
