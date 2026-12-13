@@ -58,7 +58,7 @@ partner:
   used: "Modal - all 8 measurement launches (warm-base, warm-head, 3 base + 3 head repeats) ran on Modal CPU containers (16 vCPUs, 32 GB RAM) in workspace real0xsi, paid from the $200 Modal grant credit, no card. The Hugging Face Jobs balance was $0.00, so Modal was the only measurement platform available; the machine type is recorded honestly in the manifest and writeup."
   url: "https://huggingface.co/spaces/real0xSI/halo-opt-hf-writeup"
   video: ""
-final_review: false
+final_review: true
 trajectories: []
 builds_on:
 - "whitecircle/halo 1.3.0"
