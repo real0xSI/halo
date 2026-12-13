@@ -57,7 +57,7 @@ partner:
   url: ""
   video: ""
 
-final_review: false
+final_review: true
 trajectories: []
 builds_on: ["thinkingmachines/Inkling-2-Mini", "whitecircle/halo 1.3.0", "nvidia/OpenCodeInstruct", "bigcode-project/bigcode-evaluation-harness"]
 writeup: "https://huggingface.co/spaces/real0xSI/halo-ft-inkling-writeup"
