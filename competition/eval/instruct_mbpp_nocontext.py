@@ -1,0 +1,201 @@
+"""Instruct-MBPP without context — format-correct MBPP for chat/SFT models.
+
+Mirrors InstructHumanEvalWithoutContext: the model gets only an instruction
+(task text + first test, which carries the expected function name — the same
+information the raw MBPP docstring prompt carries) and must write the complete
+function, imports included. Without the first test the expected function
+name would never reach the model and every test would fail with NameError.
+Scoring is canonical MBPP (same 500 tasks, tests,
+stop words, and compute_code_eval); only the prompt format changes, rendered
+identically to training via _make_instruction_prompt.
+
+Postprocess keeps real top-level code around the target function instead of
+truncating to its def: 89/500 canonical solutions have imports, helpers, or a
+class before the def, and some define helpers/constants after/before it
+(rows 212, 7/111/385/405). Prose at column 0 is dropped and closes the block;
+blank/comment lines never do (row 53). Keeping that preamble, rather than
+stripping to the def as HumanEval-nocontext does, is what lets MBPP
+solutions with imports or helper classes score at all.
+
+Known quirk, inherited unchanged from raw MBPP: the "\\nclass" stop word cuts
+a class that follows another line, so row 331 (import, then class Node) is
+cut in both raw and format mode — a 1-row harness ceiling, not a defect of
+this task. Row 356 starts with class Node at offset 0 and survives; its
+test_setup_code is not prepended, matching raw MBPP scoring.
+
+Registered as "instruct-mbpp-nocontext"; injected into the harness clone at
+runtime by jobs/inject_mbpp_task.sh.
+"""
+
+import re
+
+from bigcode_eval.base import Task
+from bigcode_eval.tasks.custom_metrics.code_eval import compute_code_eval
+
+# test_list[0] is always "assert <func_name>(...) ..." (verified: 500/500).
+_FUNC_RE = re.compile(r"assert\s+([A-Za-z_]\w*)\s*\(")
+
+# Top-level code constructs kept before/after the target def. Anything else
+# at column 0 (prose, "Here is ...", explanations) is dropped. Assignments
+# are included: canonical solutions put module-level constants before the
+# function (rows 7/111/385/405: MAX, NO_OF_CHARS, regex).
+_PREAMBLE_START_RE = re.compile(
+    r"(import\s|from\s+\S+\s+import\s|class\s|def\s|@|[A-Za-z_]\w*\s*(?::[^=\n]*)?=(?!=))"
+)
+
+
+def create_all_tasks():
+    """Creates a dictionary of tasks."""
+    return {
+        "instruct-mbpp-nocontext": InstructMBPPWithoutContext,
+    }
+
+
+class InstructMBPPWithoutContext(Task):
+    """MBPP as instruction-to-code: instruction only, model writes the full
+    function. Scoring is canonical MBPP."""
+
+    # Namespaced ID on purpose: the GPU launch scripts otherwise have to sed
+    # upstream's bare "mbpp" into this (see eval-genonly-launch.sh). This
+    # file needs no sed.
+    DATASET_PATH = "google-research-datasets/mbpp"
+
+    def __init__(self):
+        super().__init__(
+            # Same stop words as raw mbpp.MBPP — canonical, unchanged.
+            stop_words=["\nclass", "\nassert", '\n"""', "\nprint", "\nif", "\n<|/", "\n```"],
+            requires_execution=True,
+        )
+
+    def get_dataset(self):
+        """Returns dataset for the task or an iterable of any object, that get_prompt can handle"""
+        dataset = self.dataset["test"]
+        # the wrong split of mbpp can be loaded with old datasets cache
+        assert (
+            len(dataset) == 500
+        ), "please ensure you have the latest version of MBPP dataset, try deleting its old cache"
+        return dataset
+
+    def get_prompt(self, doc):
+        """Builds the prompt for the LM to generate from.
+
+        instruction = task description + first test example (which carries
+        the expected function name). context is empty: the model writes the
+        complete function, imports included.
+        """
+        instruction = f"{doc['text']}\n{doc['test_list'][0]}"
+        return {"instruction": instruction, "context": ""}
+
+    def get_reference(self, doc):
+        """Builds the reference solution for the doc (sample from the test dataset)."""
+        return "\n".join(doc["test_list"])
+
+    def _function_name(self, idx):
+        """Function name the tests call, parsed from test_list[0]."""
+        doc = self.get_dataset()[idx]
+        match = _FUNC_RE.search(doc["test_list"][0])
+        return match.group(1) if match else None
+
+    def postprocess_generation(self, generation, idx):
+        """Defines the postprocessing for a LM generation.
+        :param generation: str
+            code generation from LM (prompt already stripped by
+            _parse_instruction in instruction mode)
+        :param idx: int
+            index of doc in the dataset to which the generation belongs
+        """
+        # 1. Strip a leading markdown fence, like InstructHumanEvalWithoutContext.
+        sep_index = generation.find("```")
+        if sep_index != -1:
+            rest = generation[sep_index + len("```"):]
+            if rest.startswith("python"):
+                generation = rest[len("python"):]
+            else:
+                generation = rest
+
+        # 2. Canonical MBPP stop-word cut (same order as raw MBPP).
+        generation = self._stop_at_stop_token(generation, self.stop_words)
+
+        func_name = self._function_name(idx)
+        if func_name is None:
+            return generation.strip()
+
+        lines = generation.split("\n")
+
+        # 3. Locate the target function definition.
+        def_re = re.compile(rf"def\s+{re.escape(func_name)}\s*\(")
+        def_idx = None
+        for i, line in enumerate(lines):
+            if def_re.match(line):
+                def_idx = i
+                break
+        if def_idx is None:
+            # No function with the tested name: return the stopped generation
+            # as-is (stripped). Scoring will fail it honestly with NameError;
+            # inventing a def here could only manufacture a false pass.
+            return generation.strip()
+
+        # 4-5. Unified scan over all lines. A line is kept when it is:
+        #   - blank or comment-only (harmless; a column-0 comment must NOT
+        #     end the function — row 53's canonical body has one),
+        #   - part of an open kept block (indented continuation, or a
+        #     multi-line signature while paren_depth > 0),
+        #   - a column-0 top-level code construct (import / from / class /
+        #     def / decorator / module-level assignment), which opens a block.
+        # Anything else at column 0 (prose) is dropped and closes the block.
+        # The target def is one such construct, so helpers defined AFTER it
+        # (row 212: binary_search) and constants defined BEFORE it (rows
+        # 7/111/385/405) are both kept, while trailing prose/asserts/prints
+        # are dropped (asserts/prints are already cut by the stop words).
+        kept = []
+        in_block = False
+        paren_depth = 0
+        seen_def = False
+        for i, line in enumerate(lines):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                if in_block or not seen_def:
+                    # blank/comment lines are kept once a block is open; a
+                    # leading blank/comment before any code is harmless too
+                    kept.append(line)
+                continue
+            if paren_depth > 0:
+                kept.append(line)
+                paren_depth += line.count("(") - line.count(")")
+                continue
+            if line[0] in " \t":
+                if in_block:
+                    kept.append(line)
+                    paren_depth += line.count("(") - line.count(")")
+                # stray indented line with no open block: dropped
+                continue
+            # column-0, non-empty, non-comment line
+            if _PREAMBLE_START_RE.match(stripped):
+                kept.append(line)
+                in_block = True
+                paren_depth += line.count("(") - line.count(")")
+                if i == def_idx:
+                    seen_def = True
+                continue
+            in_block = False  # prose line: dropped, and it closes the block
+
+        out = "\n".join(kept)
+        # A trailing fence that survived the stop-word cut ends the code.
+        fence = out.find("```")
+        if fence != -1:
+            out = out[:fence]
+        return out.strip()
+
+    def process_results(self, generations, references):
+        """Takes the list of LM generations and evaluates them against ground truth references,
+        returning the metric for the generations.
+        :param generations: list(list(str))
+            list of lists containing generations
+        :param references: list(str)
+            list of str containing references
+        """
+        results, _ = compute_code_eval(
+            references=references,
+            predictions=generations,
+        )
+        return results
