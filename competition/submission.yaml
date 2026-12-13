@@ -57,7 +57,7 @@ partner:
   url: "https://huggingface.co/spaces/real0xSI/halo-ft-hf-writeup"
   video: ""
 
-final_review: false
+final_review: true
 trajectories: []
 builds_on: ["Qwen/Qwen3-4B-Instruct-2507", "whitecircle/halo 1.3.0", "nvidia/OpenCodeInstruct", "bigcode-project/bigcode-evaluation-harness"]
 writeup: "https://huggingface.co/spaces/real0xSI/halo-ft-hf-writeup"
